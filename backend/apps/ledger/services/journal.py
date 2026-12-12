@@ -1,7 +1,15 @@
-"""post_operation() — единственная точка записи в журнал операций.
+"""Модуль журнала — единственная точка записи операций.
 
-Создаёт Operation + OperationLine и в той же транзакции обновляет кэши: Store.cash_balance,
+post_operations(store, specs) записывает пачку операций одной точки; post_operation(...) — обёртка
+для одной операции. Обе в той же транзакции обновляют кэши: Store.cash_balance,
 StoreProduct.stock, StoreProduct.avg_cost. Никакой другой код не создаёт операции и не трогает кэши.
+
+Пачка обрабатывается строго последовательно, как цепочка одиночных вызовов: касса и остатки «до»
+каждой операции равны «после» предыдущей, средняя себестоимость пересчитывается той же
+moving_average_cost, проверки те же (касса ≥ 0, остаток ≥ 0, остаток ≤ вместимости). Отличие только
+в количестве SQL: блокировка точки и её товаров — один раз, операции и строки — пакетной вставкой,
+кэши — одним обновлением. Нарушение на любой операции пачки откатывает всю пачку (и транзакцию
+вызывающего, например весь игровой день).
 
 Блокировки (порядок одинаков во всех сервисах, поэтому дедлоков нет):
     Game (вызывающий сервис) → Store → StoreProduct по возрастанию id.
@@ -56,6 +64,86 @@ class LineSpec:
     unit_cost: Decimal | None = None
 
 
+@dataclass(frozen=True)
+class OperationSpec:
+    op_type: str
+    amount: Decimal
+    game_day: int
+    triggered_by: str
+    lines: Sequence[LineSpec] = ()
+    expense_kind: str = ""
+    rule: AutomationRule | None = None
+    purchase_order: PurchaseOrder | None = None
+    transfer_group: uuid.UUID | None = None
+    batch_id: uuid.UUID | None = None
+    comment: str = ""
+
+
+def post_operations(*, store: Store, specs: Sequence[OperationSpec]) -> list[Operation]:
+    """Записать пачку операций одной точки. Возвращает операции в порядке specs (с id)."""
+    if not specs:
+        return []
+    for spec in specs:
+        _validate_shape(spec.op_type, spec.amount, spec.lines, spec.triggered_by, spec.rule)
+
+    with transaction.atomic():
+        locked_store = Store.objects.select_for_update().get(pk=store.pk)
+        product_ids = list(dict.fromkeys(ln.product_id for s in specs for ln in s.lines))
+        store_products = _lock_store_products(locked_store, product_ids)
+
+        cash = locked_store.cash_balance
+        operations: list[Operation] = []
+        lines_by_operation: list[list[OperationLine]] = []
+        for spec in specs:
+            cash_before = cash
+            cash_after = cash_before + spec.amount
+            if cash_after < 0:
+                raise InsufficientFunds(
+                    f"Недостаточно средств: нужно {format_rub(-spec.amount)}, "
+                    f"есть {format_rub(cash_before)}",
+                    details={"required": str(-spec.amount), "available": str(cash_before)},
+                )
+            # _build_line двигает кэш sp в памяти — следующая операция видит новый остаток.
+            line_rows = [_build_line(ln, store_products[ln.product_id]) for ln in spec.lines]
+            _validate_amount_matches_lines(spec.op_type, spec.amount, line_rows)
+            operations.append(
+                Operation(
+                    game_id=locked_store.game_id,
+                    store=locked_store,
+                    type=spec.op_type,
+                    expense_kind=spec.expense_kind,
+                    game_day=spec.game_day,
+                    amount=spec.amount,
+                    cash_before=cash_before,
+                    cash_after=cash_after,
+                    triggered_by=spec.triggered_by,
+                    rule=spec.rule,
+                    purchase_order=spec.purchase_order,
+                    transfer_group=spec.transfer_group,
+                    batch_id=spec.batch_id,
+                    comment=spec.comment,
+                )
+            )
+            lines_by_operation.append(line_rows)
+            cash = cash_after
+
+        # PostgreSQL возвращает id из bulk_create — порядок id совпадает с порядком specs.
+        Operation.objects.bulk_create(operations)
+        all_lines = []
+        for operation, line_rows in zip(operations, lines_by_operation, strict=True):
+            for row in line_rows:
+                row.operation = operation
+            all_lines += line_rows
+        OperationLine.objects.bulk_create(all_lines)
+
+        locked_store.cash_balance = cash
+        locked_store.save(update_fields=["cash_balance"])
+        if store_products:
+            StoreProduct.objects.bulk_update(store_products.values(), ["stock", "avg_cost"])
+
+    return operations
+
+
 def post_operation(
     *,
     store: Store,
@@ -71,50 +159,21 @@ def post_operation(
     batch_id: uuid.UUID | None = None,
     comment: str = "",
 ) -> Operation:
-    _validate_shape(op_type, amount, lines, triggered_by, rule)
-
-    with transaction.atomic():
-        locked_store = Store.objects.select_for_update().get(pk=store.pk)
-        store_products = _lock_store_products(locked_store, lines)
-
-        cash_before = locked_store.cash_balance
-        cash_after = cash_before + amount
-        if cash_after < 0:
-            raise InsufficientFunds(
-                f"Недостаточно средств: нужно {format_rub(-amount)}, "
-                f"есть {format_rub(cash_before)}",
-                details={"required": str(-amount), "available": str(cash_before)},
-            )
-
-        line_rows = [_build_line(spec, store_products[spec.product_id]) for spec in lines]
-        _validate_amount_matches_lines(op_type, amount, line_rows)
-
-        operation = Operation.objects.create(
-            game_id=locked_store.game_id,
-            store=locked_store,
-            type=op_type,
-            expense_kind=expense_kind,
-            game_day=game_day,
-            amount=amount,
-            cash_before=cash_before,
-            cash_after=cash_after,
-            triggered_by=triggered_by,
-            rule=rule,
-            purchase_order=purchase_order,
-            transfer_group=transfer_group,
-            batch_id=batch_id,
-            comment=comment,
-        )
-        for row in line_rows:
-            row.operation = operation
-        OperationLine.objects.bulk_create(line_rows)
-
-        locked_store.cash_balance = cash_after
-        locked_store.save(update_fields=["cash_balance"])
-        for sp in store_products.values():
-            sp.save(update_fields=["stock", "avg_cost"])
-
-    return operation
+    """Одна операция — обёртка над post_operations."""
+    spec = OperationSpec(
+        op_type=op_type,
+        amount=amount,
+        game_day=game_day,
+        triggered_by=triggered_by,
+        lines=lines,
+        expense_kind=expense_kind,
+        rule=rule,
+        purchase_order=purchase_order,
+        transfer_group=transfer_group,
+        batch_id=batch_id,
+        comment=comment,
+    )
+    return post_operations(store=store, specs=[spec])[0]
 
 
 # --- внутреннее -----------------------------------------------------------------------------
@@ -163,10 +222,9 @@ def _validate_shape(
         seen.add(spec.product_id)
 
 
-def _lock_store_products(store: Store, lines: Sequence[LineSpec]) -> dict[int, StoreProduct]:
-    if not lines:
+def _lock_store_products(store: Store, product_ids: list[int]) -> dict[int, StoreProduct]:
+    if not product_ids:
         return {}
-    product_ids = [spec.product_id for spec in lines]
     locked = (
         StoreProduct.objects.select_for_update()
         .select_related("product")

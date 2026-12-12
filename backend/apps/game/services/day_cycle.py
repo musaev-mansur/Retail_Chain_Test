@@ -7,7 +7,7 @@
   4. автоправила (хук, фаза 5) — создают заявки на завтра;
   5. адаптация спроса (хук, фаза 6);
   6. current_day = D + 1.
-Все операции дня проходят через post_operation и помечаются одним batch_id.
+Все операции дня проходят через модуль журнала (post_operations) и помечаются одним batch_id.
 """
 
 import uuid
@@ -15,6 +15,7 @@ from collections import Counter
 from dataclasses import dataclass, field
 from decimal import Decimal
 
+from django.conf import settings
 from django.db import transaction
 
 from apps.automation.services.rules_engine import run_automation_rules
@@ -27,7 +28,7 @@ from apps.game.services.access import get_active_game, lock_game_for_action
 from apps.game.services.customers import Offer, day_rng, generate_customers
 from apps.ledger.models import LostSale, Operation, OperationType
 from apps.ledger.services.expenses import charge_daily_expenses_locked
-from apps.ledger.services.journal import LineSpec, post_operation
+from apps.ledger.services.journal import LineSpec, OperationSpec, post_operations
 from apps.procurement.models import OrderStatus, PurchaseOrder
 from apps.procurement.services.orders import accept_order_locked
 from apps.reports.services.reconcile import ReconcileReport, reconcile
@@ -220,7 +221,12 @@ def _serve_customers(
     batch_id: uuid.UUID,
     events: list[DayEvent],
 ) -> tuple[CustomerStats, int, dict[tuple[int, int], tuple[int, int]], list[LostSaleInfo]]:
-    """Покупатели всех точек. Каждый покупатель с покупкой — одна операция SALE (один чек)."""
+    """Покупатели всех точек. Каждый покупатель с покупкой — одна операция SALE (один чек).
+
+    Чеки точки собираются в список и записываются одной пачкой post_operations (или по одному,
+    если LEDGER_BATCH_WRITES=False) — результат в журнале одинаков.
+    """
+    batch_writes = getattr(settings, "LEDGER_BATCH_WRITES", True)
     stats = CustomerStats()
     sales_count = 0
     observations: dict[tuple[int, int], tuple[int, int]] = {}
@@ -253,6 +259,7 @@ def _serve_customers(
         names = {sp.product_id: sp.product.name for sp in shelf}
         sold: Counter[int] = Counter()
         lost: Counter[int] = Counter()
+        checks: list[OperationSpec] = []
 
         for basket in baskets:
             stats.total += 1
@@ -278,8 +285,7 @@ def _serve_customers(
             if not lines:
                 stats.left_empty += 1
                 continue
-            post_operation(
-                store=store,
+            check = OperationSpec(
                 op_type=OperationType.SALE,
                 amount=sum((-ln.qty * ln.unit_price for ln in lines), ZERO),
                 game_day=day,
@@ -288,12 +294,17 @@ def _serve_customers(
                 batch_id=batch_id,
                 comment="Покупатель",
             )
+            if batch_writes:
+                checks.append(check)
+            else:
+                post_operations(store=store, specs=[check])
             sales_count += 1
             if missing:
                 stats.served_partial += 1
             else:
                 stats.served_full += 1
 
+        post_operations(store=store, specs=checks)
         LostSale.objects.bulk_create(
             LostSale(store=store, product_id=pid, game_day=day, qty=qty, batch_id=batch_id)
             for pid, qty in sorted(lost.items())

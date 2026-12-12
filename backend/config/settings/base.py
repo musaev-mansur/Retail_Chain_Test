@@ -84,6 +84,12 @@ USE_TZ = True
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
 
+# --- Журнал операций ---
+# True — игровой цикл пишет чеки дня пачкой (post_operations), False — по одному (post_operation).
+# Результат одинаков (проверяется тестом эквивалентности);
+# поштучный режим — для сравнения и замеров.
+LEDGER_BATCH_WRITES = env.bool("LEDGER_BATCH_WRITES", default=True)
+
 # --- DRF ---
 # Однопользовательская игра без аутентификации (осознанное упрощение, описано в README).
 REST_FRAMEWORK = {
