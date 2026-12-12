@@ -3,6 +3,7 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from apps.game.models import Game
+from apps.ledger.api.serializers import OperationSerializer
 from apps.reports.api.serializers import ReconcileReportSerializer
 from apps.stores.api.serializers import StoreSerializer
 from config.settings import game_rules as rules
@@ -38,6 +39,60 @@ class GameSerializer(serializers.ModelSerializer):
             "stores",
         )
         read_only_fields = fields
+
+
+class RequirementSerializer(serializers.Serializer):
+    code = serializers.CharField(help_text="MIN_CASH | MIN_DAYS | PROFIT_WINDOW")
+    label = serializers.CharField()
+    unit = serializers.CharField(help_text="money | days")
+    current = serializers.CharField(help_text="Текущее значение (деньги — строкой Decimal)")
+    required = serializers.CharField()
+    met = serializers.BooleanField()
+    percent = serializers.IntegerField(help_text="Прогресс 0–100 для полоски")
+    hint = serializers.CharField(help_text="Чего не хватает")
+
+
+class ProgressionSerializer(serializers.Serializer):
+    stage = serializers.CharField()
+    stage_label = serializers.CharField()
+    next_stage = serializers.CharField(allow_null=True)
+    next_stage_label = serializers.CharField(allow_null=True)
+    requirements = RequirementSerializer(many=True)
+    all_met = serializers.BooleanField()
+    is_max = serializers.BooleanField()
+    upgrade_cost = serializers.DecimalField(
+        max_digits=14, decimal_places=2, help_text="Плата за переход (UPGRADE, инвестиция)"
+    )
+    unlocks = serializers.ListField(child=serializers.CharField(), help_text="Что откроется")
+
+
+class FeatureStateSerializer(serializers.Serializer):
+    code = serializers.CharField(help_text="AUTOMATION | MULTI_STORE")
+    label = serializers.CharField()
+    available = serializers.BooleanField()
+    available_from_stage = serializers.CharField()
+    available_from_label = serializers.CharField()
+
+
+class GameStateSerializer(GameSerializer):
+    """Партия + прогресс развития и доступность функций (для экрана «Развитие» и замков в UI)."""
+
+    progression = ProgressionSerializer(read_only=True)
+    features = FeatureStateSerializer(many=True, read_only=True)
+
+    class Meta(GameSerializer.Meta):
+        fields = (*GameSerializer.Meta.fields, "progression", "features")
+        read_only_fields = fields
+
+
+class UpgradeResultSerializer(serializers.Serializer):
+    message = serializers.CharField()
+    from_stage = serializers.CharField()
+    to_stage = serializers.CharField()
+    cash_before = serializers.DecimalField(max_digits=14, decimal_places=2)
+    cash_after = serializers.DecimalField(max_digits=14, decimal_places=2)
+    operations = OperationSerializer(many=True)
+    game = GameStateSerializer()
 
 
 class GameResetSerializer(serializers.Serializer):

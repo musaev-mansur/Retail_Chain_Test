@@ -5,13 +5,26 @@ type Props = {
   max: number
   /** Подпись для скринридеров, например «Заполнение полки». */
   label: string
+  /**
+   * stock — заполнение полки: красная — пусто, жёлтая — меньше 25 %, зелёная — остальное;
+   * progress — продвижение к цели: синяя, зелёная по достижении.
+   */
+  tone?: 'stock' | 'progress'
   className?: string
 }
 
-/** Полоска заполнения: красная — пусто, жёлтая — меньше 25 %, зелёная — остальное. */
-export function ProgressBar({ value, max, label, className }: Props) {
+export function ProgressBar({ value, max, label, tone = 'stock', className }: Props) {
   const percent = max > 0 ? Math.min(100, Math.round((value / max) * 100)) : 0
-  const color = value === 0 ? 'bg-red-500' : percent < 25 ? 'bg-amber-500' : 'bg-emerald-500'
+  const color =
+    tone === 'progress'
+      ? percent >= 100
+        ? 'bg-emerald-500'
+        : 'bg-indigo-500'
+      : value === 0
+        ? 'bg-red-500'
+        : percent < 25
+          ? 'bg-amber-500'
+          : 'bg-emerald-500'
   return (
     <div
       role="progressbar"

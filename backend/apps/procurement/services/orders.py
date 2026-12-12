@@ -18,22 +18,21 @@ from django.db import transaction
 from django.db.models import Sum
 
 from apps.catalog.models import Product
-from apps.common.enums import Stage, TriggeredBy
+from apps.common.enums import TriggeredBy
 from apps.common.errors import (
     CapacityExceeded,
     EntityNotFound,
     InvalidInput,
     OrderNotPending,
-    ProductLimitReached,
-    ProductNotAvailable,
 )
 from apps.common.money import format_rub, to_money
 from apps.game.models import Game
-from apps.game.services.access import get_store, is_stage_reached, lock_game_for_action
+from apps.game.services.access import get_store, lock_game_for_action
 from apps.ledger.models import ExpenseKind, Operation, OperationType
 from apps.ledger.services.journal import LineSpec, post_operation
 from apps.procurement.models import OrderStatus, PurchaseOrder, PurchaseOrderLine
 from apps.stores.models import Store, StoreProduct
+from apps.stores.services.assortment import ensure_in_assortment
 from config.settings import game_rules as rules
 
 
@@ -77,16 +76,8 @@ def create_order_locked(
     if missing:
         raise EntityNotFound("Товар не найден в справочнике", details={"product_ids": missing})
 
-    for item in items:
-        product = products[item.product_id]
-        if not is_stage_reached(game, product.available_from_stage):
-            required_stage = Stage(product.available_from_stage).label
-            raise ProductNotAvailable(
-                f"«{product.name}» доступен с этапа «{required_stage}»",
-                details={"product_id": product.id, "stage": product.available_from_stage},
-            )
-
-    store_products = _ensure_in_assortment(game, store, [products[i.product_id] for i in items])
+    # Доступность по этапу и лимит ассортимента — общая логика с добавлением товара.
+    store_products = ensure_in_assortment(game, store, [products[i.product_id] for i in items])
     in_transit = _in_transit_qty(store, [item.product_id for item in items])
     for item in items:
         sp = store_products[item.product_id]
@@ -137,48 +128,6 @@ def _validate_items(items: Sequence[OrderItem]) -> None:
     ids = [item.product_id for item in items]
     if len(ids) != len(set(ids)):
         raise InvalidInput("Товар повторяется в заявке")
-
-
-def _ensure_in_assortment(
-    game: Game, store: Store, products: list[Product]
-) -> dict[int, StoreProduct]:
-    """Добавляет новые товары в ассортимент (остаток 0) с учётом лимита этапа.
-
-    Слот занимают только активные товары: is_active=False освобождает место.
-    Заказ неактивного товара возвращает его в ассортимент (снова занимает слот).
-    """
-    params = rules.STAGE_PARAMS[game.stage]
-    existing = {
-        sp.product_id: sp
-        for sp in StoreProduct.objects.select_for_update()
-        .select_related("product")
-        .filter(store=store, product__in=products)
-        .order_by("id")
-    }
-    to_add = [p for p in products if p.id not in existing]
-    to_reactivate = [sp for sp in existing.values() if not sp.is_active]
-
-    active_count = StoreProduct.objects.filter(store=store, is_active=True).count()
-    needed = len(to_add) + len(to_reactivate)
-    if active_count + needed > params.max_products:
-        raise ProductLimitReached(
-            f"Лимит ассортимента этапа «{Stage(game.stage).label}»: {params.max_products} товаров "
-            f"(сейчас {active_count}). Выведите товар с нулевым остатком из ассортимента "
-            "или перейдите на следующий этап.",
-            details={"limit": params.max_products, "active": active_count, "requested_new": needed},
-        )
-
-    for sp in to_reactivate:
-        sp.is_active = True
-        sp.save(update_fields=["is_active"])
-    for product in to_add:
-        existing[product.id] = StoreProduct.objects.create(
-            store=store,
-            product=product,
-            sale_price=product.base_sale_price,
-            capacity=params.capacity_per_product,
-        )
-    return existing
 
 
 def _in_transit_qty(store: Store, product_ids: list[int]) -> dict[int, int]:

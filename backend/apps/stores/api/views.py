@@ -1,6 +1,7 @@
 from django.db.models import QuerySet
 from drf_spectacular.utils import extend_schema
-from rest_framework import mixins, viewsets
+from rest_framework import mixins, status, viewsets
+from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
@@ -8,13 +9,15 @@ from apps.catalog.models import Product
 from apps.common.api import error_responses
 from apps.game.services.access import get_active_game
 from apps.stores.api.serializers import (
+    AssortmentOptionsSerializer,
     ProductSerializer,
+    StoreProductCreateSerializer,
     StoreProductSerializer,
     StoreProductUpdateSerializer,
     StoreSerializer,
 )
 from apps.stores.models import Store, StoreProduct
-from apps.stores.services.assortment import update_store_product
+from apps.stores.services.assortment import add_product, assortment_options, update_store_product
 
 
 @extend_schema(tags=["Точки и товары"])
@@ -26,12 +29,26 @@ class StoreViewSet(viewsets.ReadOnlyModelViewSet):
     def get_queryset(self) -> QuerySet[Store]:
         return Store.objects.filter(game=get_active_game()).order_by("id")
 
+    @extend_schema(
+        summary="Варианты ассортимента точки",
+        description=(
+            "Весь справочник со статусом для точки: IN_ASSORTMENT, AVAILABLE (можно добавить), "
+            "LOCKED (откроется на этапе available_from_stage); свободные слоты лимита этапа."
+        ),
+        responses={200: AssortmentOptionsSerializer, **error_responses(404)},
+    )
+    @action(detail=True, methods=["get"], url_path="assortment-options")
+    def assortment_options(self, request: Request, pk: str | None = None) -> Response:
+        options = assortment_options(store_id=int(pk), game=get_active_game())
+        return Response(AssortmentOptionsSerializer(options).data)
+
 
 @extend_schema(tags=["Точки и товары"])
 class StoreProductViewSet(
     mixins.ListModelMixin,
     mixins.RetrieveModelMixin,
     mixins.UpdateModelMixin,
+    mixins.CreateModelMixin,
     viewsets.GenericViewSet,
 ):
     queryset = StoreProduct.objects.none()  # для схемы; данные — в get_queryset
@@ -40,10 +57,28 @@ class StoreProductViewSet(
     search_fields = ("product__name", "product__code")
     ordering_fields = ("product__name", "stock", "sale_price")
     ordering = ("product__name",)
-    http_method_names = ("get", "patch", "head", "options")
+    http_method_names = ("get", "post", "patch", "head", "options")
 
     def get_queryset(self) -> QuerySet[StoreProduct]:
         return StoreProduct.objects.filter(store__game=get_active_game()).select_related("product")
+
+    @extend_schema(
+        summary="Добавить товар в ассортимент",
+        description=(
+            "Товар появляется с остатком 0 и базовой ценой; на полку — заявкой поставщику. "
+            "Проверяется доступность товара на этапе (409 PRODUCT_NOT_AVAILABLE) и свободный "
+            "слот лимита этапа (409 PRODUCT_LIMIT_REACHED)."
+        ),
+        request=StoreProductCreateSerializer,
+        responses={201: StoreProductSerializer, **error_responses(400, 404, 409)},
+    )
+    def create(self, request: Request, *args, **kwargs) -> Response:
+        data = StoreProductCreateSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        sp = add_product(
+            store_id=data.validated_data["store"], product_id=data.validated_data["product"]
+        )
+        return Response(StoreProductSerializer(sp).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
         summary="Изменить цену продажи / участие в ассортименте",

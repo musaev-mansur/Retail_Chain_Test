@@ -3,6 +3,7 @@ from decimal import Decimal
 from rest_framework import serializers
 
 from apps.catalog.models import Product
+from apps.common.enums import Stage
 from apps.stores.models import Store, StoreProduct
 
 
@@ -76,3 +77,31 @@ class ProductSerializer(serializers.ModelSerializer):
             "available_from_stage",
         )
         read_only_fields = fields
+
+
+class StoreProductCreateSerializer(serializers.Serializer):
+    store = serializers.IntegerField(min_value=1)
+    product = serializers.IntegerField(min_value=1, help_text="id товара справочника")
+
+
+class AssortmentOptionSerializer(serializers.Serializer):
+    product = ProductSerializer()
+    status = serializers.ChoiceField(
+        choices=["IN_ASSORTMENT", "AVAILABLE", "LOCKED"],
+        help_text="В ассортименте / можно добавить / откроется на более позднем этапе",
+    )
+    available_from_stage = serializers.CharField()
+    available_from_label = serializers.SerializerMethodField()
+    store_product_id = serializers.IntegerField(allow_null=True)
+
+    def get_available_from_label(self, option) -> str:
+        return Stage(option.available_from_stage).label
+
+
+class AssortmentOptionsSerializer(serializers.Serializer):
+    store_id = serializers.IntegerField()
+    stage = serializers.CharField()
+    slots_limit = serializers.IntegerField()
+    slots_used = serializers.IntegerField()
+    slots_free = serializers.IntegerField()
+    options = AssortmentOptionSerializer(many=True)

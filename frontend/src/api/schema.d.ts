@@ -80,6 +80,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/game/upgrade/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Перейти на следующий этап
+         * @description Ларёк → магазин: плата проводится операцией UPGRADE (инвестиция — в результат периода не входит), точка получает параметры магазина. Магазин → сеть: открывается этап (плата за новую точку — при её открытии). Без выполненных условий — 409 STAGE_REQUIREMENTS_NOT_MET со списком невыполненных в details.unmet.
+         */
+        post: operations["game_upgrade_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/health/": {
         parameters: {
             query?: never;
@@ -293,7 +313,11 @@ export interface paths {
         };
         get: operations["store_products_list"];
         put?: never;
-        post?: never;
+        /**
+         * Добавить товар в ассортимент
+         * @description Товар появляется с остатком 0 и базовой ценой; на полку — заявкой поставщику. Проверяется доступность товара на этапе (409 PRODUCT_NOT_AVAILABLE) и свободный слот лимита этапа (409 PRODUCT_LIMIT_REACHED).
+         */
+        post: operations["store_products_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -352,6 +376,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stores/{id}/assortment-options/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Варианты ассортимента точки
+         * @description Весь справочник со статусом для точки: IN_ASSORTMENT, AVAILABLE (можно добавить), LOCKED (откроется на этапе available_from_stage); свободные слоты лимита этапа.
+         */
+        get: operations["stores_assortment_options_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/withdrawals/": {
         parameters: {
             query?: never;
@@ -394,6 +438,35 @@ export interface components {
             /** Format: decimal */
             cash_after: string;
             operations: components["schemas"]["Operation"][];
+        };
+        AssortmentOption: {
+            product: components["schemas"]["Product"];
+            /**
+             * @description В ассортименте / можно добавить / откроется на более позднем этапе
+             *
+             *     * `IN_ASSORTMENT` - IN_ASSORTMENT
+             *     * `AVAILABLE` - AVAILABLE
+             *     * `LOCKED` - LOCKED
+             */
+            status: components["schemas"]["AssortmentOptionStatusEnum"];
+            available_from_stage: string;
+            readonly available_from_label: string;
+            store_product_id: number | null;
+        };
+        /**
+         * @description * `IN_ASSORTMENT` - IN_ASSORTMENT
+         *     * `AVAILABLE` - AVAILABLE
+         *     * `LOCKED` - LOCKED
+         * @enum {string}
+         */
+        AssortmentOptionStatusEnum: "IN_ASSORTMENT" | "AVAILABLE" | "LOCKED";
+        AssortmentOptions: {
+            store_id: number;
+            stage: string;
+            slots_limit: number;
+            slots_used: number;
+            slots_free: number;
+            options: components["schemas"]["AssortmentOption"][];
         };
         CustomerStats: {
             /** @description Пришло покупателей */
@@ -501,7 +574,23 @@ export interface components {
          * @enum {string}
          */
         ExpenseKindEnum: "RENT" | "SALARY" | "DELIVERY";
-        Game: {
+        FeatureState: {
+            /** @description AUTOMATION | MULTI_STORE */
+            code: string;
+            label: string;
+            available: boolean;
+            available_from_stage: string;
+            available_from_label: string;
+        };
+        GameResetRequest: {
+            /** @description Подтверждение: текущая партия уйдёт в архив */
+            confirm: boolean;
+            seed?: number;
+            /** Format: decimal */
+            starting_capital?: string;
+        };
+        /** @description Партия + прогресс развития и доступность функций (для экрана «Развитие» и замков в UI). */
+        GameState: {
             readonly id: number;
             /** Seed генератора */
             readonly seed: number;
@@ -511,7 +600,7 @@ export interface components {
             readonly stage: components["schemas"]["StageEnum"];
             readonly stage_display: string;
             /** Статус */
-            readonly status: components["schemas"]["GameStatusEnum"];
+            readonly status: components["schemas"]["GameStateStatusEnum"];
             readonly status_display: string;
             /**
              * Стартовый капитал
@@ -544,20 +633,15 @@ export interface components {
              */
             readonly created_at: string;
             readonly stores: components["schemas"]["Store"][];
-        };
-        GameResetRequest: {
-            /** @description Подтверждение: текущая партия уйдёт в архив */
-            confirm: boolean;
-            seed?: number;
-            /** Format: decimal */
-            starting_capital?: string;
+            readonly progression: components["schemas"]["Progression"];
+            readonly features: components["schemas"]["FeatureState"][];
         };
         /**
          * @description * `ACTIVE` - Идёт
          *     * `BANKRUPT` - Банкротство
          * @enum {string}
          */
-        GameStatusEnum: "ACTIVE" | "BANKRUPT";
+        GameStateStatusEnum: "ACTIVE" | "BANKRUPT";
         Health: {
             status: string;
             db: string;
@@ -851,6 +935,22 @@ export interface components {
             /** Доступен с этапа */
             readonly available_from_stage: components["schemas"]["StageEnum"];
         };
+        Progression: {
+            stage: string;
+            stage_label: string;
+            next_stage: string | null;
+            next_stage_label: string | null;
+            requirements: components["schemas"]["Requirement"][];
+            all_met: boolean;
+            is_max: boolean;
+            /**
+             * Format: decimal
+             * @description Плата за переход (UPGRADE, инвестиция)
+             */
+            upgrade_cost: string;
+            /** @description Что откроется */
+            unlocks: string[];
+        };
         PurchaseOrder: {
             readonly id: number;
             /** Точка */
@@ -922,6 +1022,21 @@ export interface components {
             store_products_checked: number;
             readonly discrepancies_count: number;
             discrepancies: components["schemas"]["Discrepancy"][];
+        };
+        Requirement: {
+            /** @description MIN_CASH | MIN_DAYS | PROFIT_WINDOW */
+            code: string;
+            label: string;
+            /** @description money | days */
+            unit: string;
+            /** @description Текущее значение (деньги — строкой Decimal) */
+            current: string;
+            required: string;
+            met: boolean;
+            /** @description Прогресс 0–100 для полоски */
+            percent: number;
+            /** @description Чего не хватает */
+            hint: string;
         };
         SaleItemRequest: {
             /** @description id товара (Product) */
@@ -1035,6 +1150,11 @@ export interface components {
             /** В ассортименте */
             readonly is_active: boolean;
         };
+        StoreProductCreateRequest: {
+            store: number;
+            /** @description id товара справочника */
+            product: number;
+        };
         /**
          * @description * `MANUAL` - Вручную
          *     * `RULE` - Автоправило
@@ -1057,6 +1177,17 @@ export interface components {
          * @enum {string}
          */
         TypeEnum: "CAPITAL_INIT" | "SALE" | "PURCHASE" | "EXPENSE" | "UPGRADE" | "TRANSFER_OUT" | "TRANSFER_IN" | "CASH_TRANSFER_OUT" | "CASH_TRANSFER_IN" | "OWNER_WITHDRAWAL";
+        UpgradeResult: {
+            message: string;
+            from_stage: string;
+            to_stage: string;
+            /** Format: decimal */
+            cash_before: string;
+            /** Format: decimal */
+            cash_after: string;
+            operations: components["schemas"]["Operation"][];
+            game: components["schemas"]["GameState"];
+        };
         WithdrawalRequestRequest: {
             store: number;
             /** Format: decimal */
@@ -1098,7 +1229,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Game"];
+                    "application/json": components["schemas"]["GameState"];
                 };
             };
             /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
@@ -1169,7 +1300,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["Game"];
+                    "application/json": components["schemas"]["GameState"];
                 };
             };
             /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
@@ -1222,6 +1353,43 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    game_upgrade_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UpgradeResult"];
                 };
             };
             /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
@@ -1710,6 +1878,58 @@ export interface operations {
             };
         };
     };
+    store_products_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StoreProductCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["StoreProductCreateRequest"];
+                "multipart/form-data": components["schemas"]["StoreProductCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreProduct"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
     store_products_retrieve: {
         parameters: {
             query?: never;
@@ -1833,6 +2053,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Store"];
+                };
+            };
+        };
+    };
+    stores_assortment_options_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this точка. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssortmentOptions"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
                 };
             };
         };

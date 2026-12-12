@@ -96,3 +96,50 @@ def test_simulate_endpoint_days_limit(api_client, new_game):
 
     assert response.status_code == 400
     assert response.json()["code"] == "VALIDATION_ERROR"
+
+
+def test_game_includes_progression_and_features(api_client, new_game):
+    body = api_client.get("/api/game/").json()
+
+    progression = body["progression"]
+    assert (progression["stage"], progression["next_stage"]) == ("KIOSK", "SHOP")
+    assert progression["upgrade_cost"] == "25000.00"
+    assert [r["code"] for r in progression["requirements"]] == ["MIN_CASH", "MIN_DAYS"]
+    assert progression["all_met"] is False
+    assert progression["unlocks"]
+    assert {f["code"]: f["available"] for f in body["features"]} == {
+        "AUTOMATION": False,
+        "MULTI_STORE": False,
+    }
+
+
+def test_upgrade_endpoint_refuses_with_unmet_list(api_client, new_game):
+    response = api_client.post("/api/game/upgrade/")
+
+    assert response.status_code == 409
+    body = response.json()
+    assert body["code"] == "STAGE_REQUIREMENTS_NOT_MET"
+    assert body["message"].startswith("Нельзя перейти на этап «Магазин»")
+    assert [u["code"] for u in body["details"]["unmet"]] == ["MIN_CASH", "MIN_DAYS"]
+
+
+def test_upgrade_endpoint_success(api_client, db):
+    from decimal import Decimal
+
+    from apps.game.services.day_cycle import next_day
+    from apps.game.services.lifecycle import create_new_game
+
+    create_new_game(seed=1, starting_capital=Decimal("60000.00"), starting_order={})
+    for _ in range(7):
+        next_day()
+
+    response = api_client.post("/api/game/upgrade/")
+
+    assert response.status_code == 200, response.json()
+    body = response.json()
+    assert (body["from_stage"], body["to_stage"]) == ("KIOSK", "SHOP")
+    assert body["operations"][0]["type"] == "UPGRADE"
+    assert body["operations"][0]["amount"] == "-25000.00"
+    assert body["game"]["stage"] == "SHOP"
+    assert body["game"]["stores"][0]["kind"] == "SHOP"
+    assert body["game"]["progression"]["next_stage"] == "CHAIN"

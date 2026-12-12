@@ -109,3 +109,23 @@ class OrderNotPending(DomainError):
 class GameBankrupt(DomainError):
     code = "GAME_BANKRUPT"
     default_message = "Партия завершена банкротством. Начните новую игру."
+
+
+class StageRequirementsNotMet(DomainError):
+    code = "STAGE_REQUIREMENTS_NOT_MET"
+    default_message = "Условия перехода на следующий этап не выполнены"
+
+
+class MaxStageReached(DomainError):
+    code = "MAX_STAGE_REACHED"
+    default_message = "Достигнут последний этап развития"
+
+
+class FeatureLocked(DomainError):
+    code = "FEATURE_LOCKED"
+    default_message = "Функция недоступна на текущем этапе"
+
+
+class AlreadyInAssortment(DomainError):
+    code = "ALREADY_IN_ASSORTMENT"
+    default_message = "Товар уже в ассортименте точки"

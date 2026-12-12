@@ -7,8 +7,14 @@ export const queryKeys = {
   game: ['game'] as const,
   storeProducts: (storeId: number) => ['store-products', storeId] as const,
   pendingOrders: (storeId: number) => ['purchase-orders', 'CREATED', storeId] as const,
+  assortmentOptions: (storeId: number) => ['assortment-options', storeId] as const,
 }
-const GAME_STATE_PREFIXES = [['game'], ['store-products'], ['purchase-orders']]
+const GAME_STATE_PREFIXES = [
+  ['game'],
+  ['store-products'],
+  ['purchase-orders'],
+  ['assortment-options'],
+]
 
 function retryOnlyNetwork(failureCount: number, error: unknown): boolean {
   return error instanceof ApiError && error.isNetwork && failureCount < 2
@@ -48,6 +54,18 @@ export function usePendingOrders(storeId: number | undefined) {
         }),
       ),
     enabled: storeId !== undefined,
+    retry: retryOnlyNetwork,
+  })
+}
+
+export function useAssortmentOptions(storeId: number, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.assortmentOptions(storeId),
+    queryFn: () =>
+      request(
+        api.GET('/api/stores/{id}/assortment-options/', { params: { path: { id: storeId } } }),
+      ),
+    enabled,
     retry: retryOnlyNetwork,
   })
 }
@@ -122,4 +140,15 @@ export function useResetGame() {
 /** Сверка — GET, но запускается кнопкой, поэтому оформлена как мутация (без кэша). */
 export function useReconcile() {
   return useMutation({ mutationFn: () => request(api.GET('/api/reconcile/')) })
+}
+
+export type AddProductVariables = { store: number; product: number }
+export function useAddProduct() {
+  return useGameMutation(({ store, product }: AddProductVariables) =>
+    request(api.POST('/api/store-products/', { body: { store, product } })),
+  )
+}
+
+export function useUpgrade() {
+  return useGameMutation(() => request(api.POST('/api/game/upgrade/')))
 }

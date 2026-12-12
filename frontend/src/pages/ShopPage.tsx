@@ -4,9 +4,13 @@ import { useMemo, useState } from 'react'
 import { ApiError } from '../api/client'
 import { useGame, usePendingOrders, useStoreProducts } from '../api/queries'
 import type { DaySummary, SimulationResult, StoreProduct } from '../api/types'
+import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ErrorState, LoadingState } from '../components/ui/StateViews'
+import { LockedFeatures } from '../features/progression/LockedFeatures'
+import { ProgressionPanel } from '../features/progression/ProgressionPanel'
 import { ActionsPanel } from '../features/shop/ActionsPanel'
+import { AddProductDialog } from '../features/shop/AddProductDialog'
 import { DaySummaryPanel } from '../features/shop/DaySummaryPanel'
 import { BankruptcyScreen, NoGameScreen } from '../features/shop/GameOverScreens'
 import { OrderDialog } from '../features/shop/OrderDialog'
@@ -29,6 +33,7 @@ export function ShopPage() {
   const [selling, setSelling] = useState<StoreProduct | null>(null)
   const [ordering, setOrdering] = useState<StoreProduct | null>(null)
   const [lastResult, setLastResult] = useState<LastResult | null>(null)
+  const [addingProduct, setAddingProduct] = useState(false)
 
   const inTransit = useMemo(() => {
     const totals: Record<number, number> = {}
@@ -56,7 +61,14 @@ export function ShopPage() {
 
       <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
-          <Card title="Товары и остатки">
+          <Card
+            title="Товары и остатки"
+            actions={
+              <Button size="sm" variant="secondary" onClick={() => setAddingProduct(true)} disabled={busy}>
+                + Добавить товар
+              </Button>
+            }
+          >
             {products.isPending ? (
               <LoadingState />
             ) : products.isError ? (
@@ -93,10 +105,13 @@ export function ShopPage() {
           />
           {lastResult?.kind === 'day' && <DaySummaryPanel summary={lastResult.summary} />}
           {lastResult?.kind === 'simulation' && <SimulationPanel result={lastResult.result} />}
+          <ProgressionPanel progression={game.data.progression} busy={busy} />
+          <LockedFeatures features={game.data.features} />
         </div>
       </main>
 
       <SellDialog item={selling} onClose={() => setSelling(null)} />
+      <AddProductDialog open={addingProduct} storeId={store.id} onClose={() => setAddingProduct(false)} />
       <OrderDialog
         item={ordering}
         inTransit={ordering ? (inTransit[ordering.product] ?? 0) : 0}

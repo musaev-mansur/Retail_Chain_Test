@@ -14,6 +14,8 @@ from apps.common.enums import Stage
 DEFAULT_SEED = 42
 STARTING_CAPITAL = Decimal("15000.00")
 STARTING_STORE_NAME = "Ларёк у метро"
+# Название точки после расширения ларька до магазина.
+SHOP_STORE_NAME = "Магазин у метро"
 
 # Стартовая заявка (проводится обычным PURCHASE, triggered_by=SYSTEM): код товара → количество.
 STARTING_ORDER: dict[str, int] = {
@@ -43,7 +45,7 @@ STAGE_PARAMS: dict[str, StageParams] = {
         capacity_per_product=60,
         daily_rent=Decimal("500.00"),
         daily_salary=Decimal("0.00"),
-        customer_flow_multiplier=Decimal("1.0"),
+        customer_flow_multiplier=Decimal("2.5"),
         automation_enabled=False,
         max_stores=1,
     ),
@@ -52,7 +54,7 @@ STAGE_PARAMS: dict[str, StageParams] = {
         capacity_per_product=250,
         daily_rent=Decimal("2000.00"),
         daily_salary=Decimal("1500.00"),
-        customer_flow_multiplier=Decimal("2.5"),
+        customer_flow_multiplier=Decimal("3.0"),
         automation_enabled=True,
         max_stores=1,
     ),
@@ -61,7 +63,7 @@ STAGE_PARAMS: dict[str, StageParams] = {
         capacity_per_product=250,
         daily_rent=Decimal("2000.00"),
         daily_salary=Decimal("1500.00"),
-        customer_flow_multiplier=Decimal("2.5"),
+        customer_flow_multiplier=Decimal("3.0"),
         automation_enabled=True,
         max_stores=5,
     ),
@@ -96,6 +98,16 @@ CHAIN_UPGRADE = ChainUpgradeRule(
     new_store_fee=Decimal("150000.00"),
     new_store_working_capital=Decimal("30000.00"),
 )
+
+# Функции, которые открываются с этапа (проверка — game.services.progression.require_feature).
+FEATURE_STAGES: dict[str, str] = {
+    "AUTOMATION": Stage.SHOP,  # автоправила закупки (фаза 5)
+    "MULTI_STORE": Stage.CHAIN,  # несколько точек, перемещения товара и денег (фаза 7)
+}
+FEATURE_LABELS: dict[str, str] = {
+    "AUTOMATION": "Автоправила закупки",
+    "MULTI_STORE": "Несколько точек и перемещения между ними",
+}
 
 # --- Закупки --------------------------------------------------------------------------------
 DELIVERY_FEE = Decimal("300.00")  # фикс за заявку, отдельная операция EXPENSE/DELIVERY
