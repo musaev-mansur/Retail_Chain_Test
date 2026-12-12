@@ -9,6 +9,7 @@
 при отклонении, а возвращает AcceptResult(accepted=False) — иначе откатился бы и статус.
 """
 
+import uuid
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -205,7 +206,13 @@ def accept_order(*, order_id: int, triggered_by: str = TriggeredBy.MANUAL) -> Ac
         return accept_order_locked(game, order, triggered_by=triggered_by)
 
 
-def accept_order_locked(game: Game, order: PurchaseOrder, *, triggered_by: str) -> AcceptResult:
+def accept_order_locked(
+    game: Game,
+    order: PurchaseOrder,
+    *,
+    triggered_by: str,
+    batch_id: uuid.UUID | None = None,
+) -> AcceptResult:
     """Вызывающий держит блокировки game и order."""
     if order.status != OrderStatus.CREATED:
         raise OrderNotPending(
@@ -254,6 +261,7 @@ def accept_order_locked(game: Game, order: PurchaseOrder, *, triggered_by: str) 
         "triggered_by": op_triggered_by,
         "rule": order.rule if order.rule_id else None,
         "purchase_order": order,
+        "batch_id": batch_id,
     }
     operations = [
         post_operation(

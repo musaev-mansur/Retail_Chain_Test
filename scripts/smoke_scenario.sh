@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Быстрая проверка учёта через REST API (сценарий ручной проверки, шаги 1–12).
+# Быстрая проверка учёта через REST API (сценарий ручной проверки, шаги 1–15).
 #
-# ВНИМАНИЕ: шаг 1 начинает НОВУЮ ПАРТИЮ (POST /api/game/reset/). Текущая партия уходит в архив
+# ВНИМАНИЕ: шаги 1 и 14 начинают НОВУЮ ПАРТИЮ (POST /api/game/reset/). Текущая партия уходит в архив
 # (is_active=false) — её данные не удаляются, но играть в ней дальше будет нельзя.
 #
 # Запуск (backend должен быть запущен: docker compose up -d):
@@ -189,6 +189,27 @@ step 12 "Сверка в конце"
 call GET /reconcile/
 expect 200
 py "print(f\"  ok={d['ok']}, операций {d['operations_count']}, точек {d['stores_checked']}, товаров {d['store_products_checked']}, расхождений {d['discrepancies_count']}\"); [print(f\"  ✗ {x['kind']}: {x['message']}\") for x in d['discrepancies']]"
+check "$(py "print(str(d['ok']).lower())")" "расхождений 0"
+
+step 13 "Следующий день (игровой цикл: доставки → покупатели → расходы)"
+call POST /game/next-day/
+expect 200
+py "c=d['customers']; print(f\"  обработан день {d['day']}, теперь день {d['current_day']}\"); print(f\"  покупателей {c['total']}: купили всё {c['served_full']}, часть {c['served_partial']}, ушли ни с чем {c['left_empty']} | продано {c['units_sold']} шт., упущено {c['units_lost']} шт.\"); print(f\"  выручка {d['revenue']} | себестоимость {d['cogs']} | расходы {d['expenses_total']} {d['expenses']} | результат дня {d['result']}\"); print(f\"  касса {d['cash_before']} → {d['cash_after']} | операций {d['operations_count']} | банкротство: {d['bankrupt']}\"); [print(f\"  упущено: «{x['product_name']}» {x['qty']} шт.\") for x in d['lost_sales']]; [print(f\"  событие {e['kind']}: {e['message']}\") for e in d['events']]"
+check "$(py "print(str(d['current_day'] == d['day'] + 1 or d['bankrupt']).lower())")" "день сдвинулся (или зафиксировано банкротство)"
+
+step 14 "Симуляция 30 дней в новой партии"
+call POST /game/reset/ '{"confirm": true, "seed": 42}'
+expect 201
+py "print(f\"  новая партия #{d['id']}, касса {d['stores'][0]['cash_balance']}\")"
+call POST /game/simulate/ '{"days": 30, "seed": 42}'
+expect 200
+py "print(f\"  {d['message']}\"); print(f\"  дней {d['days_simulated']}/{d['days_requested']} (дни {d['start_day']}–{d['end_day']}), покупателей {d['customers_total']}, продано {d['units_sold']} шт., упущено {d['units_lost']} шт.\"); print(f\"  выручка {d['revenue']}, результат {d['result']}, касса на конец {d['days'][-1]['cash_after']}\")"
+check "$(py "print(str(d['reconcile']['ok']).lower())")" "сверка после симуляции: расхождений 0"
+
+step 15 "Итоговая сверка"
+call GET /reconcile/
+expect 200
+py "print(f\"  ok={d['ok']}, операций {d['operations_count']}, расхождений {d['discrepancies_count']}\")"
 check "$(py "print(str(d['ok']).lower())")" "расхождений 0"
 
 echo
