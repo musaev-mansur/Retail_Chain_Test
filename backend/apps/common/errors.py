@@ -30,3 +30,10 @@ class DomainError(Exception):
             self.status_code = status_code
         self.details = details or {}
         super().__init__(self.message)
+
+
+class ImmutableRecordError(DomainError):
+    """Попытка изменить или удалить запись append-only журнала."""
+
+    code = "IMMUTABLE_RECORD"
+    default_message = "Записи журнала нельзя изменять или удалять"

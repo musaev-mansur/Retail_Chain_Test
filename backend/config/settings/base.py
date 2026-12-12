@@ -24,6 +24,13 @@ INSTALLED_APPS = [
     "drf_spectacular",
     # local
     "apps.common",
+    "apps.game",
+    "apps.catalog",
+    "apps.stores",
+    "apps.ledger",
+    "apps.procurement",
+    "apps.automation",
+    "apps.forecasting",
 ]
 
 MIDDLEWARE = [
