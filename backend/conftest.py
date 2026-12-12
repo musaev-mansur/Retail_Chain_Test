@@ -1,7 +1,10 @@
 """Общие фикстуры.
 
-В фазе 1 объекты создаются напрямую через ORM, чтобы проверять ограничения БД.
-С фазы 2 состояние с деньгами/остатками создаётся только через сервисы (post_operation).
+Два набора:
+- «сырые» (game, store, product, make_operation...) — создают объекты напрямую через ORM. Только для
+  тестов ограничений БД и append-only (фаза 1), где нужно обойти сервисы.
+- «игровые» (new_game, empty_game, kiosk, restock, ...) — деньги и остатки создаются ТОЛЬКО через
+  сервисы. Все тесты бизнес-логики используют их.
 """
 
 from decimal import Decimal
@@ -99,3 +102,92 @@ def operation(store: Store) -> Operation:
 @pytest.fixture
 def operation_line(operation: Operation, product: Product) -> OperationLine:
     return make_line(operation, product)
+
+
+# =========================================================================================
+# Игровые фикстуры: только через сервисы
+# =========================================================================================
+
+
+@pytest.fixture
+def new_game(db) -> Game:
+    """Партия по умолчанию: стартовый капитал + стартовая заявка из game_rules."""
+    from apps.game.services.lifecycle import create_new_game
+
+    return create_new_game(seed=42)
+
+
+@pytest.fixture
+def empty_game(db) -> Game:
+    """Партия без стартовой заявки: касса = стартовый капитал (15 000), склад пуст."""
+    from apps.game.services.lifecycle import create_new_game
+
+    return create_new_game(seed=42, starting_capital=Decimal("15000.00"), starting_order={})
+
+
+@pytest.fixture
+def kiosk(new_game: Game) -> Store:
+    return new_game.stores.get()
+
+
+@pytest.fixture
+def empty_kiosk(empty_game: Game) -> Store:
+    return empty_game.stores.get()
+
+
+def pid(code: str) -> int:
+    return Product.objects.only("id").get(code=code).id
+
+
+def restock(store: Store, items: dict[str, int]):
+    """Создать заявку и сразу принять её (через сервисы). Возвращает AcceptResult."""
+    from apps.procurement.services.orders import OrderItem, accept_order, create_order
+
+    order = create_order(
+        store_id=store.id, items=[OrderItem(product_id=pid(c), qty=q) for c, q in items.items()]
+    )
+    result = accept_order(order_id=order.id)
+    assert result.accepted, result.order.reject_reason
+    return result
+
+
+def sell(store: Store, items: dict[str, int]) -> Operation:
+    from apps.ledger.services.sales import SaleItem
+    from apps.ledger.services.sales import sell as sell_service
+
+    return sell_service(
+        store_id=store.id, items=[SaleItem(product_id=pid(c), qty=q) for c, q in items.items()]
+    )
+
+
+def withdraw(store: Store, amount: str) -> Operation:
+    from apps.ledger.services.withdrawals import withdraw as withdraw_service
+
+    return withdraw_service(store_id=store.id, amount=Decimal(amount))
+
+
+def stock_of(store: Store, code: str) -> int:
+    return StoreProduct.objects.get(store=store, product__code=code).stock
+
+
+def cash_of(store: Store) -> Decimal:
+    return Store.objects.get(pk=store.pk).cash_balance
+
+
+def ledger_snapshot(game: Game) -> dict[str, Any]:
+    """Всё, что не должно меняться при отклонённой операции: кассы, остатки, журнал, кошелёк."""
+    from apps.ledger.models import OwnerWallet
+
+    return {
+        "cash": list(
+            Store.objects.filter(game=game).order_by("id").values_list("id", "cash_balance")
+        ),
+        "stock": list(
+            StoreProduct.objects.filter(store__game=game)
+            .order_by("id")
+            .values_list("id", "stock", "avg_cost")
+        ),
+        "operations": Operation.objects.filter(game=game).count(),
+        "lines": OperationLine.objects.filter(operation__game=game).count(),
+        "wallet": OwnerWallet.objects.get(game=game).balance,
+    }

@@ -31,6 +31,7 @@ INSTALLED_APPS = [
     "apps.procurement",
     "apps.automation",
     "apps.forecasting",
+    "apps.reports",
 ]
 
 MIDDLEWARE = [
@@ -106,4 +107,8 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Экономическая игра: учёт денег и остатков, автоматизация, адаптация спроса.",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    "ENUM_NAME_OVERRIDES": {
+        "StageEnum": "apps.common.enums.Stage",
+        "TriggeredByEnum": "apps.common.enums.TriggeredBy",
+    },
 }

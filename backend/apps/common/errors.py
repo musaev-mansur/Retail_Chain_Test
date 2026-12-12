@@ -37,3 +37,75 @@ class ImmutableRecordError(DomainError):
 
     code = "IMMUTABLE_RECORD"
     default_message = "Записи журнала нельзя изменять или удалять"
+
+
+# --- 400: некорректный ввод ------------------------------------------------------------------
+
+
+class InvalidInput(DomainError):
+    status_code = 400
+    code = "INVALID_INPUT"
+    default_message = "Некорректные данные"
+
+
+# --- 404 -------------------------------------------------------------------------------------
+
+
+class EntityNotFound(DomainError):
+    status_code = 404
+    code = "NOT_FOUND"
+    default_message = "Объект не найден"
+
+
+class NoActiveGame(DomainError):
+    status_code = 404
+    code = "NO_ACTIVE_GAME"
+    default_message = "Нет активной партии. Начните новую игру."
+
+
+# --- 409: нарушение бизнес-правил ------------------------------------------------------------
+
+
+class InsufficientFunds(DomainError):
+    code = "INSUFFICIENT_FUNDS"
+    default_message = "Недостаточно средств"
+
+
+class InsufficientStock(DomainError):
+    code = "INSUFFICIENT_STOCK"
+    default_message = "Недостаточно товара на остатке"
+
+
+class CapacityExceeded(DomainError):
+    code = "CAPACITY_EXCEEDED"
+    default_message = "Товар не помещается на полку"
+
+
+class ProductLimitReached(DomainError):
+    code = "PRODUCT_LIMIT_REACHED"
+    default_message = "Достигнут лимит ассортимента для текущего этапа"
+
+
+class ProductNotAvailable(DomainError):
+    code = "PRODUCT_NOT_AVAILABLE"
+    default_message = "Товар недоступен на текущем этапе"
+
+
+class ProductNotInStore(DomainError):
+    code = "PRODUCT_NOT_IN_STORE"
+    default_message = "Товара нет в ассортименте точки"
+
+
+class StockNotEmpty(DomainError):
+    code = "STOCK_NOT_EMPTY"
+    default_message = "Нельзя вывести из ассортимента товар с ненулевым остатком"
+
+
+class OrderNotPending(DomainError):
+    code = "ORDER_NOT_PENDING"
+    default_message = "Заявка уже обработана"
+
+
+class GameBankrupt(DomainError):
+    code = "GAME_BANKRUPT"
+    default_message = "Партия завершена банкротством. Начните новую игру."

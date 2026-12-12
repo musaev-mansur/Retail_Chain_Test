@@ -1,0 +1,2 @@
+# Shell-скрипты всегда с LF: с CRLF bash падает на «\r» (Windows + core.autocrlf=true).
+*.sh text eol=lf
