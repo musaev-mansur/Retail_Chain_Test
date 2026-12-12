@@ -1,2 +1,8 @@
-# Shell-скрипты всегда с LF: с CRLF bash падает на «\r» (Windows + core.autocrlf=true).
+# Все текстовые файлы в репозитории — с LF (на любой ОС). Бинарные git определяет сам.
+* text=auto eol=lf
+
+# Shell-скрипты — строго LF: с CRLF bash падает на «\r».
 *.sh text eol=lf
+
+# Сгенерированные файлы: GitHub сворачивает их в diff и не учитывает в статистике языков.
+frontend/src/api/schema.d.ts linguist-generated=true
