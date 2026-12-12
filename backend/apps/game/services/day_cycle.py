@@ -1,13 +1,16 @@
 """Игровой цикл: next_day (один день = одна транзакция) и simulate (N дней подряд).
 
 Порядок обработки текущего дня D:
-  1. доставка заявок с delivery_day ≤ D (автоматических и ручных, которые игрок не принял);
-  2. покупатели (детерминированно от seed, дня и номера точки);
-  3. ежедневные расходы — при нехватке денег банкротство и остановка (день не сдвигается);
-  4. автоправила (хук, фаза 5) — создают заявки на завтра;
-  5. адаптация спроса (хук, фаза 6);
-  6. current_day = D + 1.
-Все операции дня проходят через модуль журнала (post_operations) и помечаются одним batch_id.
+  1. покупатели (детерминированно от seed, дня и номера точки);
+  2. ежедневные расходы — при нехватке денег банкротство и остановка (день не сдвигается,
+     утренних доставок нет);
+  3. автоправила (хук, фаза 5) — создают заявки на завтра;
+  4. адаптация спроса (хук, фаза 6);
+  5. current_day = D + 1;
+  6. утро дня D+1: доставка заявок с delivery_day ≤ D+1 — от автоправил и ручных, которые игрок не
+     принял сам. После нажатия «Следующий день» игрок уже видит товар на полке.
+Операции утренних доставок относятся к дню D+1 (game_day = D+1) и в результат дня D не входят.
+Все операции проходят через модуль журнала (post_operations) и помечаются одним batch_id.
 """
 
 import uuid
@@ -79,6 +82,18 @@ class DayEvent:
 
 
 @dataclass
+class MorningDeliveries:
+    """Утренние доставки следующего дня (выполняются в конце обработки дня D)."""
+
+    day: int  # D+1 — день, к которому относятся операции доставки
+    deliveries: list[DeliveryInfo] = field(default_factory=list)
+    events: list[DayEvent] = field(default_factory=list)
+    delivered_count: int = 0
+    rejected_count: int = 0
+    paid: Decimal = ZERO  # оплачено за доставленные заявки (товар + доставка)
+
+
+@dataclass
 class DaySummary:
     day: int
     current_day: int  # день партии после обработки (D+1, при банкротстве — D)
@@ -91,9 +106,10 @@ class DaySummary:
     expenses_total: Decimal
     result: Decimal
     cash_before: Decimal  # сумма касс точек до обработки дня
-    cash_after: Decimal
-    operations_count: int
-    deliveries: list[DeliveryInfo] = field(default_factory=list)
+    cash_end_of_day: Decimal  # после расходов дня D, до утренних доставок
+    cash_after: Decimal  # после утренних доставок — то, что игрок видит в начале дня D+1
+    operations_count: int  # всех операций за обработку (день D + утро D+1)
+    morning: MorningDeliveries | None = None  # None при банкротстве
     lost_sales: list[LostSaleInfo] = field(default_factory=list)
     events: list[DayEvent] = field(default_factory=list)
     bankrupt: bool = False
@@ -117,9 +133,9 @@ def next_day(
         day = game.current_day
         rng_seed = game.seed if seed is None else seed
         cash_before = _total_cash(game)
+        operations_before = Operation.objects.filter(game=game).count()
         events: list[DayEvent] = []
 
-        deliveries = _deliver_due_orders(game, day, triggered_by, batch_id, events)
         customers, sales_count, observations, lost = _serve_customers(
             game, day, rng_seed, triggered_by, batch_id, events
         )
@@ -136,11 +152,15 @@ def next_day(
                 DayEvent(e["kind"], e["message"])
                 for e in update_forecasts(game, day=day, observations=observations)
             ]
+        period = build_summary(game, from_day=day, to_day=day)
+        cash_end_of_day = _total_cash(game)
+        morning = None
+        if not expenses.bankrupt:
             game.current_day = day + 1
             game.save(update_fields=["current_day"])
+            morning = _deliver_due_orders(game, game.current_day, triggered_by, batch_id)
 
         cash_warning = _cash_warning(game, events) if not expenses.bankrupt else False
-        period = build_summary(game, from_day=day, to_day=day)
         return DaySummary(
             day=day,
             current_day=game.current_day,
@@ -153,11 +173,10 @@ def next_day(
             expenses_total=period.expenses_total,
             result=period.result,
             cash_before=cash_before,
+            cash_end_of_day=cash_end_of_day,
             cash_after=_total_cash(game),
-            operations_count=Operation.objects.filter(
-                game=game, batch_id=batch_id, game_day=day
-            ).count(),
-            deliveries=deliveries,
+            operations_count=Operation.objects.filter(game=game).count() - operations_before,
+            morning=morning,
             lost_sales=lost,
             events=events,
             bankrupt=expenses.bankrupt,
@@ -171,23 +190,20 @@ def _total_cash(game: Game) -> Decimal:
 
 
 def _deliver_due_orders(
-    game: Game,
-    day: int,
-    triggered_by: str,
-    batch_id: uuid.UUID,
-    events: list[DayEvent],
-) -> list[DeliveryInfo]:
+    game: Game, day: int, triggered_by: str, batch_id: uuid.UUID
+) -> MorningDeliveries:
+    """Доставка заявок с delivery_day ≤ day (день уже сдвинут на утро D+1)."""
+    morning = MorningDeliveries(day=day)
     orders = (
         PurchaseOrder.objects.select_for_update()
         .filter(store__game=game, status=OrderStatus.CREATED, delivery_day__lte=day)
         .order_by("id")
     )
-    deliveries = []
     for order in orders:
         result = accept_order_locked(game, order, triggered_by=triggered_by, batch_id=batch_id)
         items_qty = sum(line.qty_requested for line in order.lines.all())
         total = order.goods_amount + order.delivery_fee
-        deliveries.append(
+        morning.deliveries.append(
             DeliveryInfo(
                 order_id=order.id,
                 store_id=order.store_id,
@@ -200,17 +216,24 @@ def _deliver_due_orders(
             )
         )
         if result.accepted:
-            events.append(
+            morning.delivered_count += 1
+            morning.paid += total
+            morning.events.append(
                 DayEvent(
                     "DELIVERED",
-                    f"Заявка #{order.id} доставлена: {items_qty} шт., {format_rub(-total)}",
+                    f"Утро дня {day}: заявка #{order.id} доставлена — {items_qty} шт., "
+                    f"{format_rub(-total)}",
                 )
             )
         else:
-            events.append(
-                DayEvent("REJECTED", f"Заявка #{order.id} отклонена: {order.reject_reason}")
+            morning.rejected_count += 1
+            morning.events.append(
+                DayEvent(
+                    "REJECTED",
+                    f"Утро дня {day}: заявка #{order.id} отклонена — {order.reject_reason}",
+                )
             )
-    return deliveries
+    return morning
 
 
 def _serve_customers(

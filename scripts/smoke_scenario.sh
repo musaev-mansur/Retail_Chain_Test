@@ -191,11 +191,17 @@ expect 200
 py "print(f\"  ok={d['ok']}, операций {d['operations_count']}, точек {d['stores_checked']}, товаров {d['store_products_checked']}, расхождений {d['discrepancies_count']}\"); [print(f\"  ✗ {x['kind']}: {x['message']}\") for x in d['discrepancies']]"
 check "$(py "print(str(d['ok']).lower())")" "расхождений 0"
 
-step 13 "Следующий день (игровой цикл: доставки → покупатели → расходы)"
+step 13 "Следующий день (покупатели → расходы → утренние доставки)"
+GUM=$(curl -s "$A/products/?search=gum" | "$PY" -c "import json,sys; print(json.load(sys.stdin)['results'][0]['id'])")
+call POST /purchase-orders/ "{\"store\": $STORE, \"items\": [{\"product\": $GUM, \"qty\": 5}]}"
+expect 201
+ORDER3=$(py "print(d['id'])")
+py "print(f\"  заявка #{d['id']} на 5 шт. жвачки создана и НЕ принята — должна прийти утром следующего дня\")"
 call POST /game/next-day/
 expect 200
-py "c=d['customers']; print(f\"  обработан день {d['day']}, теперь день {d['current_day']}\"); print(f\"  покупателей {c['total']}: купили всё {c['served_full']}, часть {c['served_partial']}, ушли ни с чем {c['left_empty']} | продано {c['units_sold']} шт., упущено {c['units_lost']} шт.\"); print(f\"  выручка {d['revenue']} | себестоимость {d['cogs']} | расходы {d['expenses_total']} {d['expenses']} | результат дня {d['result']}\"); print(f\"  касса {d['cash_before']} → {d['cash_after']} | операций {d['operations_count']} | банкротство: {d['bankrupt']}\"); [print(f\"  упущено: «{x['product_name']}» {x['qty']} шт.\") for x in d['lost_sales']]; [print(f\"  событие {e['kind']}: {e['message']}\") for e in d['events']]"
+py "c=d['customers']; print(f\"  обработан день {d['day']}, теперь день {d['current_day']}\"); print(f\"  покупателей {c['total']}: купили всё {c['served_full']}, часть {c['served_partial']}, ушли ни с чем {c['left_empty']} | продано {c['units_sold']} шт., упущено {c['units_lost']} шт.\"); print(f\"  выручка {d['revenue']} | себестоимость {d['cogs']} | расходы {d['expenses_total']} {d['expenses']} | результат дня {d['result']}\"); print(f\"  касса {d['cash_before']} → {d['cash_after']} | операций {d['operations_count']} | банкротство: {d['bankrupt']}\"); [print(f\"  упущено: «{x['product_name']}» {x['qty']} шт.\") for x in d['lost_sales']]; [print(f\"  событие {e['kind']}: {e['message']}\") for e in d['events']]; m=d['morning']; print(f\"  утро дня {m['day']}: доставлено {m['delivered_count']}, отклонено {m['rejected_count']}, оплачено {m['paid']} | касса на конец дня {d['cash_end_of_day']} → после доставок {d['cash_after']}\") if m else print('  утро не наступило (банкротство)'); [print(f\"  {e['kind']}: {e['message']}\") for e in (m['events'] if m else [])]"
 check "$(py "print(str(d['current_day'] == d['day'] + 1 or d['bankrupt']).lower())")" "день сдвинулся (или зафиксировано банкротство)"
+check "$(py "m=d['morning'] or {}; print(str(any(x['order_id']==$ORDER3 and x['status']=='DELIVERED' for x in m.get('deliveries', []))).lower())")" "непринятая заявка #$ORDER3 доставлена утром дня $(py "print(d['current_day'])")"
 
 step 14 "Симуляция 30 дней в новой партии"
 call POST /game/reset/ '{"confirm": true, "seed": 42}'

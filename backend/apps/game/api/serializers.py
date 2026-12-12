@@ -92,6 +92,15 @@ class DayEventSerializer(serializers.Serializer):
     message = serializers.CharField()
 
 
+class MorningDeliveriesSerializer(serializers.Serializer):
+    day = serializers.IntegerField(help_text="День, к которому относятся доставки (D+1)")
+    deliveries = DeliveryInfoSerializer(many=True)
+    events = DayEventSerializer(many=True)
+    delivered_count = serializers.IntegerField()
+    rejected_count = serializers.IntegerField()
+    paid = serializers.DecimalField(**MONEY, help_text="Оплачено за доставленные заявки")
+
+
 class DaySummarySerializer(serializers.Serializer):
     day = serializers.IntegerField(help_text="Обработанный день")
     current_day = serializers.IntegerField(help_text="День партии после обработки")
@@ -103,10 +112,17 @@ class DaySummarySerializer(serializers.Serializer):
     expenses = serializers.DictField(child=serializers.DecimalField(**MONEY))
     expenses_total = serializers.DecimalField(**MONEY)
     result = serializers.DecimalField(**MONEY, help_text="Результат дня")
-    cash_before = serializers.DecimalField(**MONEY)
-    cash_after = serializers.DecimalField(**MONEY)
-    operations_count = serializers.IntegerField()
-    deliveries = DeliveryInfoSerializer(many=True)
+    cash_before = serializers.DecimalField(**MONEY, help_text="Касса до обработки дня")
+    cash_end_of_day = serializers.DecimalField(
+        **MONEY, help_text="Касса на конец дня D (до утренних доставок)"
+    )
+    cash_after = serializers.DecimalField(
+        **MONEY, help_text="Касса после утренних доставок — начало дня D+1"
+    )
+    operations_count = serializers.IntegerField(help_text="Операций за обработку (D и утро D+1)")
+    morning = MorningDeliveriesSerializer(
+        allow_null=True, help_text="Утренние доставки следующего дня (null при банкротстве)"
+    )
     lost_sales = LostSaleInfoSerializer(many=True)
     events = DayEventSerializer(many=True)
     bankrupt = serializers.BooleanField()

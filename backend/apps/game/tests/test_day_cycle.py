@@ -81,42 +81,67 @@ def test_partial_basket_buys_what_is_available(empty_game, empty_kiosk):
     assert reconcile(empty_game).ok
 
 
-def test_manual_unaccepted_order_delivered_at_start_of_next_day(empty_game, empty_kiosk):
+def test_manual_unaccepted_order_delivered_on_morning_of_next_day(empty_game, empty_kiosk):
+    """После нажатия «Следующий день» заявка дня D уже доставлена — утром дня D+1."""
     order = create_order(store_id=empty_kiosk.id, items=[OrderItem(pid("water"), 10)])
     assert order.delivery_day == 2
 
-    day1 = next_day()  # обработка дня 1: заявка ещё в пути
-    order.refresh_from_db()
-    assert order.status == OrderStatus.CREATED
-    assert day1.deliveries == []
+    summary = next_day()  # обработка дня 1, в конце — утро дня 2
 
-    day2 = next_day()  # обработка дня 2 начинается с доставки
     order.refresh_from_db()
     assert order.status == OrderStatus.DELIVERED
     assert order.processed_day == 2
-    assert [d.order_id for d in day2.deliveries] == [order.id]
-    assert day2.events[0].kind == "DELIVERED"
-    first_op_of_day2 = Operation.objects.filter(game=empty_game, game_day=2).order_by("id").first()
-    assert first_op_of_day2.type == OperationType.PURCHASE
-    assert first_op_of_day2.triggered_by == TriggeredBy.SIMULATION
-    assert first_op_of_day2.batch_id == day2.batch_id
+    assert stock_of(empty_kiosk, "water") == 10  # игрок сразу видит товар на полке
+    assert summary.morning.day == 2
+    assert [d.order_id for d in summary.morning.deliveries] == [order.id]
+    assert (summary.morning.delivered_count, summary.morning.rejected_count) == (1, 0)
+    assert summary.morning.paid == Decimal("500.00")
+    assert summary.morning.events[0].kind == "DELIVERED"
+    # операции доставки — день 2, последние за обработку, тот же batch; в результат дня 1 не входят
+    purchase = Operation.objects.get(game=empty_game, type=OperationType.PURCHASE)
+    assert (purchase.game_day, purchase.triggered_by, purchase.batch_id) == (
+        2,
+        TriggeredBy.SIMULATION,
+        summary.batch_id,
+    )
+    assert Operation.objects.filter(game=empty_game).order_by("-id")[1].pk == purchase.pk
+    assert summary.expenses[ExpenseKind.DELIVERY] == Decimal("0.00")
+    assert (summary.cash_end_of_day, summary.cash_after) == (
+        Decimal("14500.00"),
+        Decimal("14000.00"),
+    )
 
 
-def test_rejected_delivery_appears_in_summary(empty_game, empty_kiosk):
-    order = create_order(store_id=empty_kiosk.id, items=[OrderItem(pid("water"), 10)])
-    next_day()
-    withdraw(empty_kiosk, "14400.00")  # остаётся 100 < 500 (товар 200 + доставка 300)
+def test_order_not_delivered_during_the_same_day(empty_game, empty_kiosk):
+    """Доставка — только утром следующего дня: покупатели дня D товар из заявки не получают."""
+    restock(empty_kiosk, {"water": 1})
+    sell(empty_kiosk, {"water": 1})  # вода в ассортименте, остаток 0
+    create_order(store_id=empty_kiosk.id, items=[OrderItem(pid("water"), 10)])
 
     summary = next_day()
 
-    [delivery] = summary.deliveries
+    assert summary.customers.units_sold == 0
+    assert summary.customers.units_lost > 0  # весь спрос дня 1 упущен
+    assert stock_of(empty_kiosk, "water") == 10  # а утром дня 2 товар уже есть
+
+
+def test_rejected_morning_delivery_appears_in_summary(empty_game, empty_kiosk):
+    order = create_order(store_id=empty_kiosk.id, items=[OrderItem(pid("water"), 10)])
+    withdraw(empty_kiosk, "14200.00")  # 800 − аренда 500 = 300 < 500 (товар 200 + доставка 300)
+
+    summary = next_day()
+
+    assert not summary.bankrupt
+    [delivery] = summary.morning.deliveries
     assert (delivery.order_id, delivery.status, delivery.reject_code) == (
         order.id,
         OrderStatus.REJECTED,
         "INSUFFICIENT_FUNDS",
     )
-    assert summary.events[0].kind == "REJECTED"
-    assert "нужно 500,00 ₽, есть 100,00 ₽" in summary.events[0].message
+    assert summary.morning.rejected_count == 1
+    assert summary.morning.events[0].kind == "REJECTED"
+    assert "нужно 500,00 ₽, есть 300,00 ₽" in summary.morning.events[0].message
+    assert summary.cash_after == summary.cash_end_of_day == Decimal("300.00")
 
 
 def test_bankruptcy_stops_day_without_advancing(empty_game, empty_kiosk):
@@ -128,11 +153,24 @@ def test_bankruptcy_stops_day_without_advancing(empty_game, empty_kiosk):
     assert summary.current_day == 1
     assert "нужно 500,00 ₽, есть 300,00 ₽" in summary.bankruptcy_reason
     assert summary.events[-1].kind == "BANKRUPTCY"
+    assert summary.morning is None  # утра не наступило
     game = Game.objects.get(pk=empty_game.pk)
     assert (game.status, game.current_day, game.bankrupt_on_day) == (GameStatus.BANKRUPT, 1, 1)
     with pytest.raises(GameBankrupt):
         next_day()
     assert reconcile(empty_game).ok
+
+
+def test_bankruptcy_leaves_pending_orders_undelivered(empty_game, empty_kiosk):
+    order = create_order(store_id=empty_kiosk.id, items=[OrderItem(pid("water"), 5)])
+    withdraw(empty_kiosk, "14700.00")
+
+    summary = next_day()
+
+    assert summary.bankrupt
+    order.refresh_from_db()
+    assert order.status == OrderStatus.CREATED
+    assert not Operation.objects.filter(game=empty_game, type=OperationType.PURCHASE).exists()
 
 
 def test_cash_warning_when_less_than_three_days_of_expenses(empty_game, empty_kiosk):

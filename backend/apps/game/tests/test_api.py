@@ -52,12 +52,13 @@ def test_next_day_endpoint_returns_day_summary(api_client, new_game):
     assert (body["day"], body["current_day"]) == (1, 2)
     assert body["customers"]["total"] >= body["customers"]["served_full"]
     assert body["expenses"]["RENT"] == "500.00"
+    assert body["morning"]["day"] == 2
     assert set(body) >= {
         "revenue",
         "result",
         "cash_before",
         "cash_after",
-        "deliveries",
+        "morning",
         "lost_sales",
         "events",
         "bankrupt",
