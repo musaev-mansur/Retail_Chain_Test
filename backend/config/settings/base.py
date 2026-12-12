@@ -113,6 +113,9 @@ SPECTACULAR_SETTINGS = {
     "DESCRIPTION": "Экономическая игра: учёт денег и остатков, автоматизация, адаптация спроса.",
     "VERSION": "0.1.0",
     "SERVE_INCLUDE_SCHEMA": False,
+    # Отдельные схемы для запросов: поля с default (например, comment) в запросе необязательны.
+    # Без этого сгенерированные TS-типы фронтенда требовали бы их передавать.
+    "COMPONENT_SPLIT_REQUEST": True,
     "ENUM_NAME_OVERRIDES": {
         "StageEnum": "apps.common.enums.Stage",
         "TriggeredByEnum": "apps.common.enums.TriggeredBy",

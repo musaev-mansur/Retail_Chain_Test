@@ -32,6 +32,7 @@ services:
     build: ./frontend
     environment:
       API_PROXY_TARGET: http://backend:8000
+      API_SCHEMA_URL: http://backend:8000/api/schema/
       VITE_USE_POLLING: "true"
     volumes:
       - ./frontend:/app

@@ -1,0 +1,1892 @@
+/**
+ * СГЕНЕРИРОВАНО `npm run gen:api` из OpenAPI-схемы бэкенда. Не редактировать вручную.
+ */
+
+export interface paths {
+    "/api/game/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Текущая партия */
+        get: operations["game_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/game/next-day/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Следующий день
+         * @description Обрабатывает текущий день в одной транзакции: доставка заявок → покупатели → ежедневные расходы (при нехватке денег — банкротство, день не сдвигается) → автоправила → адаптация → переход на следующий день. Возвращает сводку дня.
+         */
+        post: operations["game_next_day_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/game/reset/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Сбросить игру (новая партия)
+         * @description Создаёт новую партию: стартовый капитал (CAPITAL_INIT) и стартовая заявка обычным PURCHASE. Текущая партия получает is_active=false — её данные не удаляются.
+         */
+        post: operations["game_reset_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/game/simulate/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Симулировать N дней
+         * @description Повторяет «Следующий день» N раз (каждый день — отдельная транзакция, все операции с одним batch_id). Останавливается при банкротстве. В конце — сверка с журналом. N ≤ MAX_SIMULATE_DAYS (90).
+         */
+        post: operations["game_simulate_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/health/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Проверка состояния сервиса
+         * @description Проверка живости сервиса и соединения с БД.
+         */
+        get: operations["health_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operations/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Журнал операций активной партии. Только чтение: операции создаются действиями. */
+        get: operations["operations_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/operations/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Журнал операций активной партии. Только чтение: операции создаются действиями. */
+        get: operations["operations_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Справочник товаров (общий для всех партий). */
+        get: operations["products_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/products/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Справочник товаров (общий для всех партий). */
+        get: operations["products_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchase_orders_list"];
+        put?: never;
+        /**
+         * Создать заявку поставщику
+         * @description Заявка создаётся со статусом CREATED; деньги не списываются. Её можно принять сразу (accept) или она будет доставлена в начале следующего дня. Проверяются: доступность товара на этапе, лимит ассортимента, вместимость с учётом заявок в пути.
+         */
+        post: operations["purchase_orders_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["purchase_orders_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/purchase-orders/{id}/accept/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Принять поставку
+         * @description Оплата товара и доставки в одной транзакции (PURCHASE + EXPENSE/DELIVERY). Если денег не хватает — заявка получает статус REJECTED с причиной, касса и остатки не меняются, ответ 409 INSUFFICIENT_FUNDS с заявкой в details.order.
+         */
+        post: operations["purchase_orders_accept_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reconcile/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Сверка с журналом
+         * @description Пересчитывает из журнала операций кассы, остатки, сумму у владельца и среднюю себестоимость, проверяет непрерывность цепочек «до/после». Ожидается 0 расхождений.
+         */
+        get: operations["reconcile_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/reports/summary/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Итоги за период
+         * @description Результат = Выручка − Себестоимость проданного (средняя) − Операционные расходы (аренда, зарплата, доставка). Инвестиции (UPGRADE) и изъятия владельца показаны отдельно и в результат не входят. По умолчанию — вся партия по всем точкам.
+         */
+        get: operations["reports_summary_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/sales/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Обслужить покупателя у прилавка (ручная продажа)
+         * @description Продажа по текущей цене точки. Несколько позиций — одна операция; если хотя бы одной не хватает, продажа отклоняется целиком (INSUFFICIENT_STOCK), ничего не меняется.
+         */
+        post: operations["sales_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/store-products/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["store_products_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/store-products/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["store_products_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Изменить цену продажи / участие в ассортименте
+         * @description Остаток и себестоимость через API не меняются. Вывести из ассортимента (is_active=false) можно только товар с нулевым остатком — это освобождает слот в лимите ассортимента этапа.
+         */
+        patch: operations["store_products_partial_update"];
+        trace?: never;
+    };
+    "/api/stores/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stores_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/stores/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get: operations["stores_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/withdrawals/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Забрать деньги владельцу
+         * @description Уменьшает кассу точки и увеличивает сумму у владельца. Не расход: на результат за период не влияет. Касса не может стать отрицательной (INSUFFICIENT_FUNDS).
+         */
+        post: operations["withdrawals_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+}
+export type webhooks = Record<string, never>;
+export interface components {
+    schemas: {
+        /** @description Итог действия для тоста: что изменилось. */
+        AcceptResult: {
+            message: string;
+            /** Format: decimal */
+            cash_before: string;
+            /** Format: decimal */
+            cash_after: string;
+            operations: components["schemas"]["Operation"][];
+            order: components["schemas"]["PurchaseOrder"];
+        };
+        /** @description Итог действия для тоста: что изменилось. */
+        ActionResult: {
+            message: string;
+            /** Format: decimal */
+            cash_before: string;
+            /** Format: decimal */
+            cash_after: string;
+            operations: components["schemas"]["Operation"][];
+        };
+        CustomerStats: {
+            /** @description Пришло покупателей */
+            total: number;
+            /** @description Купили всё, что хотели */
+            served_full: number;
+            /** @description Купили часть — остального не было */
+            served_partial: number;
+            /** @description Ушли без покупки */
+            left_empty: number;
+            units_sold: number;
+            /** @description Упущенный спрос, шт. */
+            units_lost: number;
+        };
+        DayEvent: {
+            /** @description DELIVERED, REJECTED, SOLD_OUT, BANKRUPTCY, CASH_WARNING, … */
+            kind: string;
+            message: string;
+        };
+        DaySummary: {
+            /** @description Обработанный день */
+            day: number;
+            /** @description День партии после обработки */
+            current_day: number;
+            /** Format: uuid */
+            batch_id: string;
+            customers: components["schemas"]["CustomerStats"];
+            /** @description Чеков (операций SALE) за обработку дня */
+            sales_count: number;
+            /** Format: decimal */
+            revenue: string;
+            /** Format: decimal */
+            cogs: string;
+            expenses: {
+                [key: string]: string;
+            };
+            /** Format: decimal */
+            expenses_total: string;
+            /**
+             * Format: decimal
+             * @description Результат дня
+             */
+            result: string;
+            /**
+             * Format: decimal
+             * @description Касса до обработки дня
+             */
+            cash_before: string;
+            /**
+             * Format: decimal
+             * @description Касса на конец дня D (до утренних доставок)
+             */
+            cash_end_of_day: string;
+            /**
+             * Format: decimal
+             * @description Касса после утренних доставок — начало дня D+1
+             */
+            cash_after: string;
+            /** @description Операций за обработку (D и утро D+1) */
+            operations_count: number;
+            /** @description Утренние доставки следующего дня (null при банкротстве) */
+            morning: components["schemas"]["MorningDeliveries"] | null;
+            lost_sales: components["schemas"]["LostSaleInfo"][];
+            events: components["schemas"]["DayEvent"][];
+            bankrupt: boolean;
+            bankruptcy_reason: string;
+            cash_warning: boolean;
+        };
+        DeliveryInfo: {
+            order_id: number;
+            store_id: number;
+            status: string;
+            items_qty: number;
+            /** Format: decimal */
+            goods_amount: string;
+            /** Format: decimal */
+            delivery_fee: string;
+            reject_code: string;
+            reject_reason: string;
+        };
+        Discrepancy: {
+            kind: string;
+            object_type: string;
+            object_id: number;
+            /** @description Значение по журналу */
+            expected: string;
+            /** @description Значение в кэше */
+            actual: string;
+            message: string;
+        };
+        Error: {
+            /** @description Машинный код: INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK… */
+            code: string;
+            /** @description Понятное сообщение на русском */
+            message: string;
+            /** @description Подробности (суммы, товары, объект) */
+            details: {
+                [key: string]: unknown;
+            };
+        };
+        /**
+         * @description * `RENT` - Аренда
+         *     * `SALARY` - Зарплата
+         *     * `DELIVERY` - Доставка
+         * @enum {string}
+         */
+        ExpenseKindEnum: "RENT" | "SALARY" | "DELIVERY";
+        Game: {
+            readonly id: number;
+            /** Seed генератора */
+            readonly seed: number;
+            /** Текущий игровой день */
+            readonly current_day: number;
+            /** Этап */
+            readonly stage: components["schemas"]["StageEnum"];
+            readonly stage_display: string;
+            /** Статус */
+            readonly status: components["schemas"]["GameStatusEnum"];
+            readonly status_display: string;
+            /**
+             * Стартовый капитал
+             * Format: decimal
+             */
+            readonly starting_capital: string;
+            /** Активная партия */
+            readonly is_active: boolean;
+            /** Format: decimal */
+            readonly owner_balance: string;
+            /** День банкротства */
+            readonly bankrupt_on_day: number | null;
+            /** Точка банкротства */
+            readonly bankrupt_store: number | null;
+            /**
+             * Нужно было
+             * Format: decimal
+             */
+            readonly bankruptcy_required: string | null;
+            /**
+             * Было в наличии
+             * Format: decimal
+             */
+            readonly bankruptcy_available: string | null;
+            /** Причина банкротства */
+            readonly bankruptcy_reason: string;
+            /**
+             * Создана
+             * Format: date-time
+             */
+            readonly created_at: string;
+            readonly stores: components["schemas"]["Store"][];
+        };
+        GameResetRequest: {
+            /** @description Подтверждение: текущая партия уйдёт в архив */
+            confirm: boolean;
+            seed?: number;
+            /** Format: decimal */
+            starting_capital?: string;
+        };
+        /**
+         * @description * `ACTIVE` - Идёт
+         *     * `BANKRUPT` - Банкротство
+         * @enum {string}
+         */
+        GameStatusEnum: "ACTIVE" | "BANKRUPT";
+        Health: {
+            status: string;
+            db: string;
+        };
+        /**
+         * @description * `KIOSK` - Ларёк
+         *     * `SHOP` - Магазин
+         * @enum {string}
+         */
+        KindEnum: "KIOSK" | "SHOP";
+        LostSaleInfo: {
+            store_id: number;
+            product_id: number;
+            product_name: string;
+            qty: number;
+        };
+        MorningDeliveries: {
+            /** @description День, к которому относятся доставки (D+1) */
+            day: number;
+            deliveries: components["schemas"]["DeliveryInfo"][];
+            events: components["schemas"]["DayEvent"][];
+            delivered_count: number;
+            rejected_count: number;
+            /**
+             * Format: decimal
+             * @description Оплачено за доставленные заявки
+             */
+            paid: string;
+        };
+        Operation: {
+            readonly id: number;
+            /** Игровой день */
+            readonly game_day: number;
+            /**
+             * Создана
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /** Точка */
+            readonly store: number;
+            readonly store_name: string;
+            /** Тип */
+            readonly type: components["schemas"]["TypeEnum"];
+            readonly type_display: string;
+            /** Вид расхода */
+            readonly expense_kind: components["schemas"]["ExpenseKindEnum"];
+            readonly expense_kind_display: string;
+            /**
+             * Сумма
+             * Format: decimal
+             * @description Знак по типу: + приход, − расход
+             */
+            readonly amount: string;
+            /**
+             * Касса до
+             * Format: decimal
+             */
+            readonly cash_before: string;
+            /**
+             * Касса после
+             * Format: decimal
+             */
+            readonly cash_after: string;
+            /** Инициатор */
+            readonly triggered_by: components["schemas"]["TriggeredByEnum"];
+            readonly triggered_by_display: string;
+            /** Правило */
+            readonly rule: number | null;
+            /** Заявка */
+            readonly purchase_order: number | null;
+            /**
+             * Группа перемещения
+             * Format: uuid
+             * @description Общий идентификатор у пары OUT/IN
+             */
+            readonly transfer_group: string | null;
+            /**
+             * Пакет генерации
+             * Format: uuid
+             */
+            readonly batch_id: string | null;
+            /** Комментарий */
+            readonly comment: string;
+            readonly lines: components["schemas"]["OperationLine"][];
+        };
+        OperationLine: {
+            readonly id: number;
+            /** Товар */
+            product: number;
+            readonly product_name: string;
+            /** Количество (±) */
+            qty: number;
+            /**
+             * Цена за единицу
+             * Format: decimal
+             * @description Цена продажи / закупки. Для перемещений — 0 (денег нет).
+             */
+            unit_price: string;
+            /**
+             * Себестоимость единицы
+             * Format: decimal
+             * @description avg_cost на момент операции; по нему считается себестоимость проданного
+             */
+            unit_cost: string;
+            /**
+             * Сумма строки
+             * Format: decimal
+             * @description |qty| × unit_price
+             */
+            line_amount: string;
+            /** Остаток до */
+            stock_before: number;
+            /** Остаток после */
+            stock_after: number;
+        };
+        OrderCreateRequest: {
+            store: number;
+            items: components["schemas"]["OrderItemRequest"][];
+        };
+        OrderItemRequest: {
+            product: number;
+            qty: number;
+        };
+        PaginatedOperationList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Operation"][];
+        };
+        PaginatedProductList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Product"][];
+        };
+        PaginatedPurchaseOrderList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["PurchaseOrder"][];
+        };
+        PaginatedStoreList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["Store"][];
+        };
+        PaginatedStoreProductList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["StoreProduct"][];
+        };
+        /** @description Меняются только цена и участие в ассортименте; остаток — только через журнал. */
+        PatchedStoreProductUpdateRequest: {
+            /** Format: decimal */
+            sale_price?: string;
+            is_active?: boolean | null;
+        };
+        PeriodSummary: {
+            game_id: number;
+            store_id: number | null;
+            from_day: number;
+            to_day: number;
+            /**
+             * Format: decimal
+             * @description Выручка (Σ SALE)
+             */
+            revenue: string;
+            /**
+             * Format: decimal
+             * @description Себестоимость проданного (по средней)
+             */
+            cogs: string;
+            /**
+             * Format: decimal
+             * @description Выручка − себестоимость
+             */
+            gross_profit: string;
+            /** @description Расходы по видам: RENT, SALARY, DELIVERY */
+            expenses: {
+                [key: string]: string;
+            };
+            /** Format: decimal */
+            expenses_total: string;
+            /**
+             * Format: decimal
+             * @description Выручка − себестоимость − расходы
+             */
+            result: string;
+            /**
+             * Format: decimal
+             * @description UPGRADE — не расход периода
+             */
+            investments: string;
+            /**
+             * Format: decimal
+             * @description Изъятия владельца — не расход
+             */
+            withdrawals: string;
+            /**
+             * Format: decimal
+             * @description Закупки товара (движение денег)
+             */
+            purchases: string;
+            /** Format: decimal */
+            capital_injections: string;
+            /**
+             * Format: decimal
+             * @description Касса на конец to_day
+             */
+            cash_end: string;
+            /**
+             * Format: decimal
+             * @description У владельца на конец to_day
+             */
+            owner_balance: string;
+            lost_sales_qty: number;
+            operations_count: number;
+            formula: string;
+        };
+        Product: {
+            readonly id: number;
+            /** Код */
+            readonly code: string;
+            /** Название */
+            readonly name: string;
+            /** Категория */
+            readonly category: string;
+            /**
+             * Закупочная цена у поставщика
+             * Format: decimal
+             */
+            readonly purchase_price: string;
+            /**
+             * Базовая цена продажи
+             * Format: decimal
+             * @description Опорная цена: при ней модификатор спроса = 1. Начальная цена в точке.
+             */
+            readonly base_sale_price: string;
+            /**
+             * Базовый спрос, шт./день
+             * Format: decimal
+             */
+            readonly base_demand: string;
+            /** Доступен с этапа */
+            readonly available_from_stage: components["schemas"]["StageEnum"];
+        };
+        PurchaseOrder: {
+            readonly id: number;
+            /** Точка */
+            readonly store: number;
+            readonly store_name: string;
+            /** Статус */
+            readonly status: components["schemas"]["PurchaseOrderStatusEnum"];
+            readonly status_display: string;
+            /** Инициатор */
+            readonly triggered_by: components["schemas"]["TriggeredByEnum"];
+            readonly triggered_by_display: string;
+            /** Правило */
+            readonly rule: number | null;
+            /** Создана в день */
+            readonly created_day: number;
+            /** Плановый день доставки */
+            readonly delivery_day: number;
+            /** Обработана в день */
+            readonly processed_day: number | null;
+            /**
+             * Сумма товаров (по заявке)
+             * Format: decimal
+             */
+            readonly goods_amount: string;
+            /**
+             * Стоимость доставки
+             * Format: decimal
+             */
+            readonly delivery_fee: string;
+            readonly total_amount: string;
+            /** Код отказа */
+            readonly reject_code: string;
+            /** Причина отказа */
+            readonly reject_reason: string;
+            /**
+             * Создана
+             * Format: date-time
+             */
+            readonly created_at: string;
+            readonly lines: components["schemas"]["PurchaseOrderLine"][];
+        };
+        PurchaseOrderLine: {
+            readonly id: number;
+            /** Товар */
+            product: number;
+            readonly product_name: string;
+            /** Заказано, шт. */
+            qty_requested: number;
+            /** Доставлено, шт. */
+            qty_delivered?: number;
+            /**
+             * Закупочная цена
+             * Format: decimal
+             */
+            unit_price: string;
+        };
+        /**
+         * @description * `CREATED` - Создана
+         *     * `DELIVERED` - Доставлена
+         *     * `REJECTED` - Отклонена
+         * @enum {string}
+         */
+        PurchaseOrderStatusEnum: "CREATED" | "DELIVERED" | "REJECTED";
+        ReconcileReport: {
+            game_id: number;
+            ok: boolean;
+            operations_count: number;
+            stores_checked: number;
+            store_products_checked: number;
+            readonly discrepancies_count: number;
+            discrepancies: components["schemas"]["Discrepancy"][];
+        };
+        SaleItemRequest: {
+            /** @description id товара (Product) */
+            product: number;
+            qty: number;
+        };
+        SaleRequestRequest: {
+            store: number;
+            items: components["schemas"]["SaleItemRequest"][];
+            /** @default  */
+            comment?: string;
+        };
+        SimulateRequestRequest: {
+            days: number;
+            /** @description Подменяет seed партии на этот прогон (по умолчанию — seed партии) */
+            seed?: number | null;
+        };
+        SimulatedDay: {
+            day: number;
+            customers: number;
+            units_sold: number;
+            units_lost: number;
+            /** Format: decimal */
+            revenue: string;
+            /** Format: decimal */
+            result: string;
+            /** Format: decimal */
+            cash_after: string;
+            bankrupt: boolean;
+        };
+        SimulationResult: {
+            /** Format: uuid */
+            batch_id: string;
+            days_requested: number;
+            days_simulated: number;
+            start_day: number;
+            end_day: number;
+            current_day: number;
+            bankrupt: boolean;
+            bankrupt_day: number | null;
+            stopped_reason: string;
+            operations_count: number;
+            customers_total: number;
+            units_sold: number;
+            units_lost: number;
+            /** Format: decimal */
+            revenue: string;
+            /** Format: decimal */
+            result: string;
+            days: components["schemas"]["SimulatedDay"][];
+            reconcile: components["schemas"]["ReconcileReport"];
+            message: string;
+        };
+        /**
+         * @description * `KIOSK` - Ларёк
+         *     * `SHOP` - Магазин
+         *     * `CHAIN` - Сеть
+         * @enum {string}
+         */
+        StageEnum: "KIOSK" | "SHOP" | "CHAIN";
+        Store: {
+            readonly id: number;
+            /** Название */
+            readonly name: string;
+            /** Формат */
+            readonly kind: components["schemas"]["KindEnum"];
+            readonly kind_display: string;
+            /**
+             * Касса
+             * Format: decimal
+             */
+            readonly cash_balance: string;
+            /** Открыта в день */
+            readonly opened_on_day: number;
+            /**
+             * Аренда в день
+             * Format: decimal
+             */
+            readonly daily_rent: string;
+            /**
+             * Зарплата в день
+             * Format: decimal
+             */
+            readonly daily_salary: string;
+        };
+        StoreProduct: {
+            readonly id: number;
+            /** Точка */
+            readonly store: number;
+            /** Товар */
+            readonly product: number;
+            readonly product_code: string;
+            readonly product_name: string;
+            readonly category: string;
+            /** Остаток, шт. */
+            readonly stock: number;
+            /** Вместимость, шт. */
+            readonly capacity: number;
+            /**
+             * Цена продажи
+             * Format: decimal
+             */
+            readonly sale_price: string;
+            /** Format: decimal */
+            readonly purchase_price: string;
+            /**
+             * Средняя себестоимость единицы
+             * Format: decimal
+             */
+            readonly avg_cost: string;
+            /** В ассортименте */
+            readonly is_active: boolean;
+        };
+        /**
+         * @description * `MANUAL` - Вручную
+         *     * `RULE` - Автоправило
+         *     * `SIMULATION` - Симуляция
+         *     * `SYSTEM` - Система
+         * @enum {string}
+         */
+        TriggeredByEnum: "MANUAL" | "RULE" | "SIMULATION" | "SYSTEM";
+        /**
+         * @description * `CAPITAL_INIT` - Стартовый капитал
+         *     * `SALE` - Продажа
+         *     * `PURCHASE` - Поставка
+         *     * `EXPENSE` - Расход
+         *     * `UPGRADE` - Инвестиция (развитие)
+         *     * `TRANSFER_OUT` - Перемещение товара: отправка
+         *     * `TRANSFER_IN` - Перемещение товара: приёмка
+         *     * `CASH_TRANSFER_OUT` - Перевод денег: списание
+         *     * `CASH_TRANSFER_IN` - Перевод денег: зачисление
+         *     * `OWNER_WITHDRAWAL` - Изъятие владельцем
+         * @enum {string}
+         */
+        TypeEnum: "CAPITAL_INIT" | "SALE" | "PURCHASE" | "EXPENSE" | "UPGRADE" | "TRANSFER_OUT" | "TRANSFER_IN" | "CASH_TRANSFER_OUT" | "CASH_TRANSFER_IN" | "OWNER_WITHDRAWAL";
+        WithdrawalRequestRequest: {
+            store: number;
+            /** Format: decimal */
+            amount: string;
+            /** @default  */
+            comment?: string;
+        };
+        /** @description Итог действия для тоста: что изменилось. */
+        WithdrawalResult: {
+            message: string;
+            /** Format: decimal */
+            cash_before: string;
+            /** Format: decimal */
+            cash_after: string;
+            operations: components["schemas"]["Operation"][];
+            /** Format: decimal */
+            owner_balance: string;
+        };
+    };
+    responses: never;
+    parameters: never;
+    requestBodies: never;
+    headers: never;
+    pathItems: never;
+}
+export type $defs = Record<string, never>;
+export interface operations {
+    game_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    game_next_day_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DaySummary"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    game_reset_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GameResetRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["GameResetRequest"];
+                "multipart/form-data": components["schemas"]["GameResetRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Game"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    game_simulate_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SimulateRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SimulateRequestRequest"];
+                "multipart/form-data": components["schemas"]["SimulateRequestRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SimulationResult"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    health_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Health"];
+                };
+            };
+        };
+    };
+    operations_list: {
+        parameters: {
+            query?: {
+                day_from?: number;
+                day_to?: number;
+                /**
+                 * @description * `RENT` - Аренда
+                 *     * `SALARY` - Зарплата
+                 *     * `DELIVERY` - Доставка
+                 */
+                expense_kind?: "DELIVERY" | "RENT" | "SALARY";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                product?: number;
+                purchase_order?: number;
+                rule?: number;
+                /** @description A search term. */
+                search?: string;
+                store?: number;
+                /**
+                 * @description * `MANUAL` - Вручную
+                 *     * `RULE` - Автоправило
+                 *     * `SIMULATION` - Симуляция
+                 *     * `SYSTEM` - Система
+                 */
+                triggered_by?: ("MANUAL" | "RULE" | "SIMULATION" | "SYSTEM")[];
+                /**
+                 * @description * `CAPITAL_INIT` - Стартовый капитал
+                 *     * `SALE` - Продажа
+                 *     * `PURCHASE` - Поставка
+                 *     * `EXPENSE` - Расход
+                 *     * `UPGRADE` - Инвестиция (развитие)
+                 *     * `TRANSFER_OUT` - Перемещение товара: отправка
+                 *     * `TRANSFER_IN` - Перемещение товара: приёмка
+                 *     * `CASH_TRANSFER_OUT` - Перевод денег: списание
+                 *     * `CASH_TRANSFER_IN` - Перевод денег: зачисление
+                 *     * `OWNER_WITHDRAWAL` - Изъятие владельцем
+                 */
+                type?: ("CAPITAL_INIT" | "CASH_TRANSFER_IN" | "CASH_TRANSFER_OUT" | "EXPENSE" | "OWNER_WITHDRAWAL" | "PURCHASE" | "SALE" | "TRANSFER_IN" | "TRANSFER_OUT" | "UPGRADE")[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedOperationList"];
+                };
+            };
+        };
+    };
+    operations_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this операция. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Operation"];
+                };
+            };
+        };
+    };
+    products_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `KIOSK` - Ларёк
+                 *     * `SHOP` - Магазин
+                 *     * `CHAIN` - Сеть
+                 */
+                available_from_stage?: "CHAIN" | "KIOSK" | "SHOP";
+                category?: string;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedProductList"];
+                };
+            };
+        };
+    };
+    products_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this товар. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Product"];
+                };
+            };
+        };
+    };
+    purchase_orders_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `CREATED` - Создана
+                 *     * `DELIVERED` - Доставлена
+                 *     * `REJECTED` - Отклонена
+                 */
+                status?: "CREATED" | "DELIVERED" | "REJECTED";
+                store?: number;
+                /**
+                 * @description * `MANUAL` - Вручную
+                 *     * `RULE` - Автоправило
+                 *     * `SIMULATION` - Симуляция
+                 *     * `SYSTEM` - Система
+                 */
+                triggered_by?: "MANUAL" | "RULE" | "SIMULATION" | "SYSTEM";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedPurchaseOrderList"];
+                };
+            };
+        };
+    };
+    purchase_orders_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrderCreateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OrderCreateRequest"];
+                "multipart/form-data": components["schemas"]["OrderCreateRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    purchase_orders_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this заявка поставщику. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PurchaseOrder"];
+                };
+            };
+        };
+    };
+    purchase_orders_accept_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this заявка поставщику. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AcceptResult"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Отклонено (INSUFFICIENT_FUNDS / CAPACITY_EXCEEDED, заявка в details.order) или уже обработана (ORDER_NOT_PENDING) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reconcile_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReconcileReport"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    reports_summary_retrieve: {
+        parameters: {
+            query?: {
+                from_day?: number;
+                store?: number;
+                to_day?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeriodSummary"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    sales_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaleRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["SaleRequestRequest"];
+                "multipart/form-data": components["schemas"]["SaleRequestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionResult"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    store_products_list: {
+        parameters: {
+            query?: {
+                is_active?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                product__category?: string;
+                /** @description A search term. */
+                search?: string;
+                store?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStoreProductList"];
+                };
+            };
+        };
+    };
+    store_products_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this товар в точке. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreProduct"];
+                };
+            };
+        };
+    };
+    store_products_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this товар в точке. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedStoreProductUpdateRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedStoreProductUpdateRequest"];
+                "multipart/form-data": components["schemas"]["PatchedStoreProductUpdateRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StoreProduct"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    stores_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedStoreList"];
+                };
+            };
+        };
+    };
+    stores_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this точка. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Store"];
+                };
+            };
+        };
+    };
+    withdrawals_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithdrawalRequestRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["WithdrawalRequestRequest"];
+                "multipart/form-data": components["schemas"]["WithdrawalRequestRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WithdrawalResult"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+}
