@@ -1,1 +1,39 @@
 @import 'tailwindcss';
+
+/* Сцена магазина: покупатель подходит к прилавку; ушедший ни с чем — бледнеет. */
+@keyframes customer-walk {
+  from {
+    transform: translateX(-60vw);
+    opacity: 0;
+  }
+  15% {
+    opacity: 1;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@keyframes customer-leave {
+  to {
+    opacity: 0.35;
+    transform: translateY(4px);
+  }
+}
+.customer {
+  animation: customer-walk 0.9s ease-out both;
+}
+.customer-empty {
+  animation:
+    customer-walk 0.9s ease-out both,
+    customer-leave 0.6s ease-in forwards;
+}
+@media (prefers-reduced-motion: reduce) {
+  .customer,
+  .customer-empty {
+    animation: none;
+  }
+  .customer-empty {
+    opacity: 0.35;
+  }
+}

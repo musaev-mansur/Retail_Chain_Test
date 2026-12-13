@@ -5,6 +5,7 @@ import type { Game, Store } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { Card } from '../../components/ui/Card'
 import { Dialog } from '../../components/ui/Dialog'
+import { Spinner } from '../../components/ui/Spinner'
 import { useToast } from '../../components/ui/toast-context'
 import { formatKopecks, formatMoney, toKopecks } from '../../lib/money'
 
@@ -84,10 +85,10 @@ export function NetworkPanel({ game, store, busy, onOpened }: Props) {
           variant="ghost"
           size="sm"
           onClick={() => setDialog('demo')}
-          disabled={busy}
+          disabled={busy || demo.isPending}
           data-testid="demo-chain-button"
         >
-          Демо: партия на этапе сети
+          {demo.isPending ? 'Бот играет…' : 'Демо: партия на этапе сети'}
         </Button>
       </div>
 
@@ -128,12 +129,21 @@ export function NetworkPanel({ game, store, busy, onOpened }: Props) {
             <Button variant="ghost" onClick={() => setDialog(null)} disabled={demo.isPending}>
               Отмена
             </Button>
-            <Button onClick={runDemo} loading={demo.isPending}>
-              Запустить
+            <Button onClick={runDemo} loading={demo.isPending} disabled={demo.isPending}>
+              {demo.isPending ? 'Идёт…' : 'Запустить'}
             </Button>
           </>
         }
       >
+        {demo.isPending && (
+          <p
+            className="mb-3 flex items-center gap-2 rounded-lg bg-indigo-50 p-3 font-medium text-indigo-800"
+            role="status"
+            data-testid="demo-progress"
+          >
+            <Spinner /> Бот играет ~52 дня, подождите 20–30 секунд…
+          </p>
+        )}
         <p>
           Текущая партия уйдёт в архив. Бот начнёт новую и проживёт ~50 дней обычными действиями:
           дозакупка, расширение до магазина, автоправило, переход в сеть и открытие второй точки.

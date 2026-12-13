@@ -12,6 +12,7 @@ import { ProgressionPanel } from '../features/progression/ProgressionPanel'
 import { ActionsPanel } from '../features/shop/ActionsPanel'
 import { AddProductDialog } from '../features/shop/AddProductDialog'
 import { DaySummaryPanel } from '../features/shop/DaySummaryPanel'
+import { StoreScene } from '../features/shop/StoreScene'
 import { OrderDialog } from '../features/shop/OrderDialog'
 import { PendingOrders } from '../features/shop/PendingOrders'
 import { ProductsList } from '../features/shop/ProductsList'
@@ -52,6 +53,12 @@ export function ShopPage() {
     <>
       <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
+          <StoreScene
+            stage={game.stage}
+            storeName={store.name}
+            summary={lastResult?.kind === 'day' ? lastResult.summary : null}
+            networkWide={game.stores.length > 1}
+          />
           <Card
             title="Товары и остатки"
             actions={
