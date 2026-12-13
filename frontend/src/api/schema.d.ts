@@ -3,6 +3,94 @@
  */
 
 export interface paths {
+    "/api/adaptation-logs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description История изменений прогноза: было → стало, на каких данных; сбросы. */
+        get: operations["adaptation_logs_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/adaptation-logs/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description История изменений прогноза: было → стало, на каких данных; сбросы. */
+        get: operations["adaptation_logs_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/adaptation/reset/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Сбросить адаптацию
+         * @description Прогноз каждого товара = базовый спрос, alpha = по умолчанию, счётчик наблюдений = 0; в лог — запись RESET. Журнал операций не меняется.
+         */
+        post: operations["adaptation_reset_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forecasts/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Прогнозы спроса (параметры адаптации) активной партии. */
+        get: operations["forecasts_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/forecasts/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Прогнозы спроса (параметры адаптации) активной партии. */
+        get: operations["forecasts_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/game/": {
         parameters: {
             query?: never;
@@ -521,6 +609,45 @@ export interface components {
             cash_after: string;
             operations: components["schemas"]["Operation"][];
         };
+        AdaptationLog: {
+            readonly id: number;
+            readonly product: number;
+            readonly product_name: string;
+            /** Игровой день */
+            readonly game_day: number;
+            /** Событие */
+            readonly kind: components["schemas"]["AdaptationLogKindEnum"];
+            readonly kind_display: string;
+            /**
+             * Было
+             * Format: decimal
+             */
+            readonly old_forecast: string;
+            /**
+             * Стало
+             * Format: decimal
+             */
+            readonly new_forecast: string;
+            /** Format: decimal */
+            readonly alpha: string;
+            /** Продано */
+            readonly sold: number | null;
+            /** Упущено */
+            readonly lost: number | null;
+            /** Наблюдаемый спрос */
+            readonly observed: number | null;
+        };
+        /**
+         * @description * `UPDATE` - Обновление
+         *     * `RESET` - Сброс
+         * @enum {string}
+         */
+        AdaptationLogKindEnum: "UPDATE" | "RESET";
+        AdaptationReset: {
+            /** @description Сколько прогнозов сброшено */
+            reset: number;
+            message: string;
+        };
         AssortmentOption: {
             product: components["schemas"]["Product"];
             /**
@@ -681,6 +808,27 @@ export interface components {
             reject_code: string;
             reject_reason: string;
         };
+        DemandForecast: {
+            readonly id: number;
+            /** Точка */
+            readonly store: number;
+            /** Товар */
+            readonly product: number;
+            readonly product_name: string;
+            /** Format: decimal */
+            readonly base_demand: string;
+            /**
+             * Прогноз, шт./день
+             * Format: decimal
+             */
+            readonly forecast: string;
+            /** Format: decimal */
+            readonly alpha: string;
+            /** Наблюдений */
+            readonly observations_count: number;
+            /** Обновлён в день */
+            readonly updated_on_day: number | null;
+        };
         Discrepancy: {
             kind: string;
             object_type: string;
@@ -780,12 +928,6 @@ export interface components {
             status: string;
             db: string;
         };
-        /**
-         * @description * `KIOSK` - Ларёк
-         *     * `SHOP` - Магазин
-         * @enum {string}
-         */
-        KindEnum: "KIOSK" | "SHOP";
         LostSaleInfo: {
             store_id: number;
             product_id: number;
@@ -905,6 +1047,21 @@ export interface components {
             product: number;
             qty: number;
         };
+        PaginatedAdaptationLogList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["AdaptationLog"][];
+        };
         PaginatedAutomationRuleList: {
             /** @example 123 */
             count: number;
@@ -919,6 +1076,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["AutomationRule"][];
+        };
+        PaginatedDemandForecastList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["DemandForecast"][];
         };
         PaginatedOperationList: {
             /** @example 123 */
@@ -1362,7 +1534,7 @@ export interface components {
             /** Название */
             readonly name: string;
             /** Формат */
-            readonly kind: components["schemas"]["KindEnum"];
+            readonly kind: components["schemas"]["StoreKindEnum"];
             readonly kind_display: string;
             /**
              * Касса
@@ -1382,6 +1554,12 @@ export interface components {
              */
             readonly daily_salary: string;
         };
+        /**
+         * @description * `KIOSK` - Ларёк
+         *     * `SHOP` - Магазин
+         * @enum {string}
+         */
+        StoreKindEnum: "KIOSK" | "SHOP";
         StoreProduct: {
             readonly id: number;
             /** Точка */
@@ -1480,6 +1658,152 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    adaptation_logs_list: {
+        parameters: {
+            query?: {
+                forecast__product?: number;
+                game_day?: number;
+                /**
+                 * @description * `UPDATE` - Обновление
+                 *     * `RESET` - Сброс
+                 */
+                kind?: "RESET" | "UPDATE";
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                /** @description A search term. */
+                search?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAdaptationLogList"];
+                };
+            };
+        };
+    };
+    adaptation_logs_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this изменение прогноза. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptationLog"];
+                };
+            };
+        };
+    };
+    adaptation_reset_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdaptationReset"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    forecasts_list: {
+        parameters: {
+            query?: {
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                product?: number;
+                /** @description A search term. */
+                search?: string;
+                store?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedDemandForecastList"];
+                };
+            };
+        };
+    };
+    forecasts_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this прогноз спроса. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DemandForecast"];
+                };
+            };
+        };
+    };
     game_retrieve: {
         parameters: {
             query?: never;

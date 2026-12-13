@@ -10,6 +10,7 @@ api_patterns = [
     path("", include("apps.procurement.api.urls")),
     path("", include("apps.reports.api.urls")),
     path("", include("apps.automation.api.urls")),
+    path("", include("apps.forecasting.api.urls")),
 ]
 
 urlpatterns = [

@@ -28,6 +28,8 @@ const GAME_STATE_PREFIXES = [
   ['assortment-options'],
   ['rules'],
   ['rule-logs'],
+  ['forecasts'],
+  ['adaptation-logs'],
 ]
 
 function retryOnlyNetwork(failureCount: number, error: unknown): boolean {
@@ -198,4 +200,28 @@ export function useUpdateRule() {
   return useGameMutation(({ id, changes }: RuleUpdateVariables) =>
     request(api.PATCH('/api/rules/{id}/', { params: { path: { id } }, body: changes })),
   )
+}
+
+// --- Адаптация -------------------------------------------------------------------------------
+
+export function useForecasts() {
+  return useQuery({
+    queryKey: ['forecasts'],
+    queryFn: () => request(api.GET('/api/forecasts/', { params: { query: { page_size: 200 } } })),
+    retry: retryOnlyNetwork,
+  })
+}
+
+export function useAdaptationLogs(page: number) {
+  return useQuery({
+    queryKey: ['adaptation-logs', page],
+    queryFn: () =>
+      request(api.GET('/api/adaptation-logs/', { params: { query: { page, page_size: 20 } } })),
+    placeholderData: (previous) => previous,
+    retry: retryOnlyNetwork,
+  })
+}
+
+export function useResetAdaptation() {
+  return useGameMutation(() => request(api.POST('/api/adaptation/reset/')))
 }

@@ -13,6 +13,7 @@ import type { LastResult, ShopContext } from './shop-context'
 const SECTIONS = [
   { to: '/', label: 'Магазин', end: true },
   { to: '/automation', label: 'Автоматизация', end: false },
+  { to: '/adaptation', label: 'Адаптация', end: false },
 ]
 
 /** Каркас: загрузка партии, экраны «нет партии» / банкротство, шапка, навигация по разделам. */
