@@ -116,9 +116,10 @@ DELIVERY_LEAD_DAYS = 1  # заявка доставляется в начале 
 # --- Покупатели -----------------------------------------------------------------------------
 MAX_ITEMS_PER_CUSTOMER = 3  # покупатель хочет 1..k единиц
 # Модификатор спроса от цены: (base_sale_price / sale_price) ** PRICE_ELASTICITY,
-# ограниченный диапазоном [PRICE_MODIFIER_MIN, PRICE_MODIFIER_MAX].
+# ограниченный диапазоном [PRICE_MODIFIER_MIN, PRICE_MODIFIER_MAX]. Снизу границы нет (0):
+# при завышенной цене спрос падает к нулю, иначе выручка росла бы с ценой без предела.
 PRICE_ELASTICITY = Decimal("1.5")
-PRICE_MODIFIER_MIN = Decimal("0.1")
+PRICE_MODIFIER_MIN = Decimal("0")
 PRICE_MODIFIER_MAX = Decimal("3.0")
 
 # --- Симуляция ------------------------------------------------------------------------------

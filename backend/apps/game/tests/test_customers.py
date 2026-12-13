@@ -53,7 +53,8 @@ def test_price_modifier():
     assert price_modifier(Decimal("40"), Decimal("40")) == 1.0
     assert price_modifier(Decimal("40"), Decimal("80")) == pytest.approx(0.5**1.5)
     assert price_modifier(Decimal("40"), Decimal("20")) == pytest.approx(2**1.5)
-    assert price_modifier(Decimal("40"), Decimal("4000")) == 0.1  # нижняя граница
+    assert price_modifier(Decimal("40"), Decimal("4000")) == pytest.approx(0.01**1.5)  # без нижней
+    assert price_modifier(Decimal("40"), Decimal("1000000")) < 1e-6  # границы: спрос → 0
     assert price_modifier(Decimal("40"), Decimal("1")) == 3.0  # верхняя граница
 
 
@@ -107,3 +108,40 @@ def test_poisson_mean_and_zero():
     samples = [poisson(rng, 45.0) for _ in range(2000)]  # λ > 30 — проверка «кусков»
     assert statistics.mean(samples) == pytest.approx(45, rel=0.03)
     assert statistics.variance(samples) == pytest.approx(45, rel=0.15)
+
+
+def _sales_for_5_days(kiosk, price_factor: int) -> tuple[int, Decimal, Decimal]:
+    from apps.game.services.day_cycle import simulate
+    from apps.ledger.models import OperationLine, OperationType
+    from apps.stores.models import StoreProduct
+
+    for sp in StoreProduct.objects.filter(store=kiosk).select_related("product"):
+        sp.sale_price = sp.product.base_sale_price * price_factor
+        sp.save(update_fields=["sale_price"])
+    kiosk.refresh_from_db()
+    cash_before = kiosk.cash_balance
+    result = simulate(days=5)
+    kiosk.refresh_from_db()
+    sold = -sum(
+        OperationLine.objects.filter(
+            operation__batch_id=result.batch_id, operation__type=OperationType.SALE
+        ).values_list("qty", flat=True)
+    )
+    return sold, cash_before, kiosk.cash_balance
+
+
+@pytest.mark.django_db
+def test_overpriced_goods_almost_not_bought(kiosk):
+    """Цена ×100 от базовой: продаж почти нет, касса не растёт (только расходы)."""
+    sold, cash_before, cash_after = _sales_for_5_days(kiosk, 100)
+
+    assert sold <= 2
+    assert cash_after < cash_before
+
+
+@pytest.mark.django_db
+def test_normal_price_sells_as_before(kiosk):
+    sold, cash_before, cash_after = _sales_for_5_days(kiosk, 1)
+
+    assert sold > 100
+    assert cash_after > cash_before
