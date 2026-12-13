@@ -102,11 +102,11 @@ CHAIN_UPGRADE = ChainUpgradeRule(
 # Функции, которые открываются с этапа (проверка — game.services.progression.require_feature).
 FEATURE_STAGES: dict[str, str] = {
     "AUTOMATION": Stage.SHOP,  # автоправила закупки (фаза 5)
-    "MULTI_STORE": Stage.CHAIN,  # несколько точек, перемещения товара и денег (фаза 7)
+    "MULTI_STORE": Stage.CHAIN,  # вторая и следующие точки
 }
 FEATURE_LABELS: dict[str, str] = {
     "AUTOMATION": "Автоправила закупки",
-    "MULTI_STORE": "Несколько точек и перемещения между ними",
+    "MULTI_STORE": "Несколько точек (сеть)",
 }
 
 # --- Закупки --------------------------------------------------------------------------------

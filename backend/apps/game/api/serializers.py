@@ -125,8 +125,11 @@ class CustomerStatsSerializer(serializers.Serializer):
 class DeliveryInfoSerializer(serializers.Serializer):
     order_id = serializers.IntegerField()
     store_id = serializers.IntegerField()
+    rule_id = serializers.IntegerField(allow_null=True, help_text="Автоправило, создавшее заявку")
     status = serializers.CharField()
-    items_qty = serializers.IntegerField()
+    items_qty = serializers.IntegerField(help_text="Заказано, шт.")
+    items_delivered = serializers.IntegerField(help_text="Принято, шт.")
+    partial = serializers.BooleanField(help_text="Принято не всё (правило с PARTIAL)")
     goods_amount = serializers.DecimalField(**MONEY)
     delivery_fee = serializers.DecimalField(**MONEY)
     reject_code = serializers.CharField()
@@ -142,7 +145,9 @@ class LostSaleInfoSerializer(serializers.Serializer):
 
 class DayEventSerializer(serializers.Serializer):
     kind = serializers.CharField(
-        help_text="DELIVERED, REJECTED, SOLD_OUT, BANKRUPTCY, CASH_WARNING, …"
+        help_text=(
+            "DELIVERED, REJECTED, SOLD_OUT, BANKRUPTCY, CASH_WARNING, RULE_FIRED, RULE_SKIPPED"
+        )
     )
     message = serializers.CharField()
 

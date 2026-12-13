@@ -17,8 +17,8 @@ def assert_db_rejects(fn, constraint: str) -> None:
     [
         {"action": RuleAction.FIXED_QTY},  # нет order_qty
         {"action": RuleAction.FIXED_QTY, "order_qty": 0},
-        {"action": RuleAction.UP_TO_FORECAST},  # нет cover_days
-        {"action": RuleAction.UP_TO_FORECAST, "cover_days": 3, "order_qty": 10},  # лишний параметр
+        {"action": RuleAction.UP_TO_COVER},  # нет cover_days
+        {"action": RuleAction.UP_TO_COVER, "cover_days": 3, "order_qty": 10},  # лишний параметр
     ],
 )
 def test_rule_action_params_must_be_consistent(store, params):
@@ -33,7 +33,7 @@ def test_valid_rules(store, product):
         store=store, product=product, threshold=10, action=RuleAction.FIXED_QTY, order_qty=20
     )
     AutomationRule.objects.create(
-        store=store, threshold=5, action=RuleAction.UP_TO_FORECAST, cover_days=3
+        store=store, threshold=5, action=RuleAction.UP_TO_COVER, cover_days=3
     )
     assert AutomationRule.objects.count() == 2
 
@@ -50,6 +50,7 @@ def test_trigger_log_is_append_only(store, product):
         threshold=10,
         qty_calculated=0,
         result=TriggerResult.SKIPPED,
+        skip_reason="IN_TRANSIT",
         message="Уже есть заявка в пути",
     )
     with pytest.raises(ImmutableRecordError):

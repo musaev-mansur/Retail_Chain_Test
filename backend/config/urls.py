@@ -9,6 +9,7 @@ api_patterns = [
     path("", include("apps.ledger.api.urls")),
     path("", include("apps.procurement.api.urls")),
     path("", include("apps.reports.api.urls")),
+    path("", include("apps.automation.api.urls")),
 ]
 
 urlpatterns = [

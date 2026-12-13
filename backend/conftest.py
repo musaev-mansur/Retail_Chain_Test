@@ -11,6 +11,7 @@ from decimal import Decimal
 from typing import Any
 
 import pytest
+from django.db import connection
 from rest_framework.test import APIClient
 
 from apps.catalog.models import Product
@@ -18,6 +19,22 @@ from apps.common.enums import Stage, TriggeredBy
 from apps.game.models import Game
 from apps.ledger.models import Operation, OperationLine, OperationType
 from apps.stores.models import Store, StoreKind, StoreProduct
+
+
+@pytest.fixture(scope="session")
+def django_db_setup(django_db_setup, django_db_blocker):
+    """Выключает autovacuum на таблицах тестовой БД.
+
+    Тесты откатывают свои транзакции; autovacuum, вычищая мёртвые строки, записывает в pg_class
+    reltuples = 0. С такой статистикой планировщик считает таблицы журнала пустыми и для тестов с
+    тысячами (незакоммиченных) операций выбирает квадратичный план — Nested Loop Semi Join с полным
+    перебором (в полном прогоне test_rules_simulation висел минутами). В игре каждый день
+    коммитится, статистика соответствует данным, поэтому это настройка только тестового окружения.
+    """
+    with django_db_blocker.unblock(), connection.cursor() as cursor:
+        cursor.execute("SELECT tablename FROM pg_tables WHERE schemaname = 'public'")
+        for (table,) in cursor.fetchall():
+            cursor.execute(f'ALTER TABLE "{table}" SET (autovacuum_enabled = false)')
 
 
 @pytest.fixture
@@ -191,3 +208,30 @@ def ledger_snapshot(game: Game) -> dict[str, Any]:
         "lines": OperationLine.objects.filter(operation__game=game).count(),
         "wallet": OwnerWallet.objects.get(game=game).balance,
     }
+
+
+@pytest.fixture
+def shop_store(db) -> Store:
+    """Точка, расширенная до магазина честным путём: капитал, 7 дней, апгрейд (без товара)."""
+    from apps.game.services.day_cycle import next_day
+    from apps.game.services.lifecycle import create_new_game
+    from apps.game.services.progression import upgrade_stage
+
+    game = create_new_game(seed=42, starting_capital=Decimal("200000.00"), starting_order={})
+    for _ in range(7):
+        next_day()
+    upgrade_stage()
+    return game.stores.get()
+
+
+def run_evening(store: Store) -> list[dict[str, str]]:
+    """Вечерний шаг автоправил отдельно от остального дня (для точечных проверок движка)."""
+    import uuid
+
+    from django.db import transaction
+
+    from apps.automation.services.rules_engine import run_automation_rules
+
+    with transaction.atomic():
+        game = Game.objects.select_for_update().get(pk=store.game_id)
+        return run_automation_rules(game, day=game.current_day, batch_id=uuid.uuid4())

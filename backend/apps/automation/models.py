@@ -6,18 +6,19 @@ from apps.common.models import AppendOnlyModel
 
 class RuleAction(models.TextChoices):
     FIXED_QTY = "FIXED_QTY", "Заказать N шт."
-    UP_TO_FORECAST = "UP_TO_FORECAST", "До уровня прогноз × N дней"
+    UP_TO_COVER = "UP_TO_COVER", "Довести запас до спроса × N дней"
 
 
 class InsufficientFundsPolicy(models.TextChoices):
-    REJECT = "REJECT", "Отклонить заявку"
+    REJECT = "REJECT", "Не заказывать"
     PARTIAL = "PARTIAL", "Закупить на сколько хватает"
 
 
 class AutomationRule(models.Model):
-    """Если stock < threshold — в конце дня создать заявку на завтра.
+    """Если (остаток + в пути) < threshold — в конце дня создать заявку на завтра.
 
-    Сработавшие правила не удаляются (на них ссылается журнал) — только деактивируются.
+    product = null — правило на все товары точки; правило на конкретный товар его перекрывает.
+    Сработавшие правила не удаляются (на них ссылается журнал) — только выключаются.
     """
 
     store = models.ForeignKey(
@@ -42,6 +43,13 @@ class AutomationRule(models.Model):
         choices=InsufficientFundsPolicy.choices,
         default=InsufficientFundsPolicy.REJECT,
     )
+    reserve_days = models.PositiveIntegerField(
+        "резерв: расходы на N дней",
+        null=True,
+        blank=True,
+        help_text="Не заказывать, если после оплаты в кассе останется меньше аренды и зарплаты "
+        "на N дней. Пусто — без резерва.",
+    )
     is_active = models.BooleanField("активно", default=True)
     created_at = models.DateTimeField("создано", auto_now_add=True)
 
@@ -60,13 +68,29 @@ class AutomationRule(models.Model):
                         cover_days__isnull=True,
                     )
                     | Q(
-                        action=RuleAction.UP_TO_FORECAST,
+                        action=RuleAction.UP_TO_COVER,
                         cover_days__isnull=False,
                         cover_days__gt=0,
                         order_qty__isnull=True,
                     )
                 ),
                 name="rule_action_params_consistent",
+            ),
+            models.CheckConstraint(condition=Q(threshold__gt=0), name="rule_threshold_gt_0"),
+            models.CheckConstraint(
+                condition=Q(reserve_days__isnull=True) | Q(reserve_days__gt=0),
+                name="rule_reserve_days_gt_0",
+            ),
+            # Не больше одного активного правила на товар и одного «на все товары» в точке.
+            models.UniqueConstraint(
+                fields=["store", "product"],
+                condition=Q(is_active=True, product__isnull=False),
+                name="rule_single_active_per_product",
+            ),
+            models.UniqueConstraint(
+                fields=["store"],
+                condition=Q(is_active=True, product__isnull=True),
+                name="rule_single_active_for_all",
             ),
         ]
 
@@ -80,10 +104,21 @@ class TriggerResult(models.TextChoices):
     SKIPPED = "SKIPPED", "Пропущено"
 
 
-class RuleTriggerLog(AppendOnlyModel):
-    """Срабатывание правила: что проверялось и что сделано.
+class SkipReason(models.TextChoices):
+    ABOVE_THRESHOLD = "ABOVE_THRESHOLD", "Остаток не ниже порога"
+    IN_TRANSIT = "IN_TRANSIT", "С учётом товара в пути запаса хватает"
+    TARGET_BELOW_THRESHOLD = "TARGET_BELOW_THRESHOLD", "Цель запаса не выше порога"
+    NO_CAPACITY = "NO_CAPACITY", "Нет места на полке"
+    RESERVE = "RESERVE", "Резерв денег на расходы"
+    NO_FUNDS = "NO_FUNDS", "Не хватает денег"
+    OVERRIDDEN = "OVERRIDDEN", "Перекрыто правилом на товар"
+    NOT_IN_ASSORTMENT = "NOT_IN_ASSORTMENT", "Товара нет в ассортименте"
 
-    Итог заявки (доставлена / отклонена) — в purchase_order.status.
+
+class RuleTriggerLog(AppendOnlyModel):
+    """Проверка правила по товару за вечер: срабатывание (заявка) или пропуск с причиной.
+
+    Итог заявки (доставлена / отклонена / частично) — в purchase_order.
     """
 
     rule = models.ForeignKey(
@@ -97,12 +132,17 @@ class RuleTriggerLog(AppendOnlyModel):
     )
     game_day = models.PositiveIntegerField("игровой день")
     stock_checked = models.IntegerField("остаток при проверке")
+    in_transit = models.PositiveIntegerField("в пути", default=0)
     threshold = models.PositiveIntegerField("порог")
     forecast_used = models.DecimalField(
-        "прогноз", max_digits=10, decimal_places=4, null=True, blank=True
+        "ожидаемый спрос, шт./день", max_digits=10, decimal_places=4, null=True, blank=True
     )
-    qty_calculated = models.PositiveIntegerField("рассчитано к заказу, шт.")
+    qty_wanted = models.PositiveIntegerField("нужно было, шт.", default=0)
+    qty_calculated = models.PositiveIntegerField("заказано, шт.")
     result = models.CharField("результат", max_length=16, choices=TriggerResult.choices)
+    skip_reason = models.CharField(
+        "причина пропуска", max_length=24, choices=SkipReason.choices, blank=True, default=""
+    )
     purchase_order = models.ForeignKey(
         "procurement.PurchaseOrder",
         verbose_name="заявка",
@@ -118,6 +158,9 @@ class RuleTriggerLog(AppendOnlyModel):
         verbose_name = "срабатывание правила"
         verbose_name_plural = "срабатывания правил"
         ordering = ["-id"]
+        indexes = [
+            models.Index(fields=["rule", "game_day"], name="ruletriggerlog_rule_day_idx"),
+        ]
         constraints = [
             models.CheckConstraint(
                 condition=(
@@ -125,6 +168,13 @@ class RuleTriggerLog(AppendOnlyModel):
                     | Q(result=TriggerResult.SKIPPED, purchase_order__isnull=True)
                 ),
                 name="ruletriggerlog_order_iff_created",
+            ),
+            models.CheckConstraint(
+                condition=(
+                    (Q(result=TriggerResult.SKIPPED) & ~Q(skip_reason=""))
+                    | Q(result=TriggerResult.ORDER_CREATED, skip_reason="")
+                ),
+                name="ruletriggerlog_skip_reason_iff_skipped",
             ),
         ]
 

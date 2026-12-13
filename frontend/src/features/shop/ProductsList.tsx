@@ -24,6 +24,19 @@ function StockBadge({ item }: { item: StoreProduct }) {
   return null
 }
 
+function RuleBadge({ item }: { item: StoreProduct }) {
+  if (!item.automation_rule) return null
+  return (
+    <span
+      className="ml-1 rounded bg-indigo-50 px-1 py-0.5 text-xs text-indigo-700"
+      title={`Товар под автоправилом #${item.automation_rule}: дозаказывается по вечерам`}
+      data-testid={`rule-badge-${item.product_code}`}
+    >
+      ⚙ #{item.automation_rule}
+    </span>
+  )
+}
+
 function Stock({ item, inTransit }: { item: StoreProduct; inTransit: number }) {
   return (
     <div className="min-w-32">
@@ -75,7 +88,10 @@ export function ProductsList({ items, inTransit, busy, onSell, onOrder }: Props)
           {items.map((item) => (
             <tr key={item.id} className="border-b border-slate-100 last:border-0" data-testid={`product-row-${item.product_code}`}>
               <td className="py-3 pr-3">
-                <p className="font-medium text-slate-900">{item.product_name}</p>
+                <p className="font-medium text-slate-900">
+                  {item.product_name}
+                  <RuleBadge item={item} />
+                </p>
                 <p className="text-xs text-slate-500">{item.category}</p>
               </td>
               <td className="py-3 pr-3">
@@ -99,7 +115,10 @@ export function ProductsList({ items, inTransit, busy, onSell, onOrder }: Props)
           >
             <div className="flex items-start justify-between gap-2">
               <div>
-                <p className="font-medium text-slate-900">{item.product_name}</p>
+                <p className="font-medium text-slate-900">
+                  {item.product_name}
+                  <RuleBadge item={item} />
+                </p>
                 <p className="text-xs text-slate-500">{item.category}</p>
               </div>
               <PriceEditor item={item} disabled={busy} />

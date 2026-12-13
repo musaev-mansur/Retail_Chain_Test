@@ -32,6 +32,22 @@ class StoreProductSerializer(serializers.ModelSerializer):
     purchase_price = serializers.DecimalField(
         source="product.purchase_price", max_digits=14, decimal_places=2, read_only=True
     )
+    expected_demand = serializers.DecimalField(
+        source="expected_demand_value",
+        max_digits=10,
+        decimal_places=2,
+        read_only=True,
+        allow_null=True,
+        default=None,
+        help_text="Ожидаемый спрос, шт./день (то же, что использует автоправило)",
+    )
+    automation_rule = serializers.IntegerField(
+        source="automation_rule_id",
+        read_only=True,
+        allow_null=True,
+        default=None,
+        help_text="Действующее на товар активное правило (с учётом перекрытия)",
+    )
 
     class Meta:
         model = StoreProduct
@@ -48,6 +64,8 @@ class StoreProductSerializer(serializers.ModelSerializer):
             "purchase_price",
             "avg_cost",
             "is_active",
+            "expected_demand",
+            "automation_rule",
         )
         read_only_fields = fields
 

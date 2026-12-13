@@ -59,8 +59,11 @@ class CustomerStats:
 class DeliveryInfo:
     order_id: int
     store_id: int
+    rule_id: int | None  # какое автоправило создало заявку (None — ручная/системная)
     status: str
     items_qty: int
+    items_delivered: int
+    partial: bool
     goods_amount: Decimal
     delivery_fee: Decimal
     reject_code: str
@@ -201,28 +204,39 @@ def _deliver_due_orders(
     )
     for order in orders:
         result = accept_order_locked(game, order, triggered_by=triggered_by, batch_id=batch_id)
-        items_qty = sum(line.qty_requested for line in order.lines.all())
-        total = order.goods_amount + order.delivery_fee
+        lines = list(order.lines.all())
+        items_qty = sum(line.qty_requested for line in lines)
+        delivered = sum(line.qty_delivered for line in lines)
         morning.deliveries.append(
             DeliveryInfo(
                 order_id=order.id,
                 store_id=order.store_id,
+                rule_id=order.rule_id,
                 status=order.status,
                 items_qty=items_qty,
+                items_delivered=delivered,
+                partial=result.partial,
                 goods_amount=order.goods_amount,
                 delivery_fee=order.delivery_fee,
                 reject_code=order.reject_code,
                 reject_reason=order.reject_reason,
             )
         )
+        source = f" по правилу #{order.rule_id}" if order.rule_id else ""
         if result.accepted:
+            paid = -sum((op.amount for op in result.operations), ZERO)
             morning.delivered_count += 1
-            morning.paid += total
+            morning.paid += paid
+            amount = (
+                f"{delivered} шт."
+                if not result.partial
+                else f"частично {delivered} из {items_qty} шт. (не хватило денег)"
+            )
             morning.events.append(
                 DayEvent(
                     "DELIVERED",
-                    f"Утро дня {day}: заявка #{order.id} доставлена — {items_qty} шт., "
-                    f"{format_rub(-total)}",
+                    f"Утро дня {day}: заявка #{order.id}{source} доставлена — {amount}, "
+                    f"{format_rub(-paid)}",
                 )
             )
         else:
@@ -230,7 +244,7 @@ def _deliver_due_orders(
             morning.events.append(
                 DayEvent(
                     "REJECTED",
-                    f"Утро дня {day}: заявка #{order.id} отклонена — {order.reject_reason}",
+                    f"Утро дня {day}: заявка #{order.id}{source} отклонена — {order.reject_reason}",
                 )
             )
     return morning

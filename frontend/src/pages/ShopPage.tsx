@@ -1,9 +1,8 @@
-import { useIsMutating } from '@tanstack/react-query'
 import { useMemo, useState } from 'react'
 
-import { ApiError } from '../api/client'
-import { useGame, usePendingOrders, useStoreProducts } from '../api/queries'
-import type { DaySummary, SimulationResult, StoreProduct } from '../api/types'
+import { usePendingOrders, useStoreProducts } from '../api/queries'
+import type { StoreProduct } from '../api/types'
+import { useShopContext } from '../app/shop-context'
 import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ErrorState, LoadingState } from '../components/ui/StateViews'
@@ -12,27 +11,19 @@ import { ProgressionPanel } from '../features/progression/ProgressionPanel'
 import { ActionsPanel } from '../features/shop/ActionsPanel'
 import { AddProductDialog } from '../features/shop/AddProductDialog'
 import { DaySummaryPanel } from '../features/shop/DaySummaryPanel'
-import { BankruptcyScreen, NoGameScreen } from '../features/shop/GameOverScreens'
 import { OrderDialog } from '../features/shop/OrderDialog'
 import { PendingOrders } from '../features/shop/PendingOrders'
 import { ProductsList } from '../features/shop/ProductsList'
 import { SellDialog } from '../features/shop/SellDialog'
-import { ShopHeader } from '../features/shop/ShopHeader'
 import { SimulationPanel } from '../features/shop/SimulationPanel'
 
-type LastResult = { kind: 'day'; summary: DaySummary } | { kind: 'simulation'; result: SimulationResult }
-
 export function ShopPage() {
-  const game = useGame()
-  const store = game.data?.stores[0]
-  const products = useStoreProducts(store?.id)
-  const orders = usePendingOrders(store?.id)
-  // Пока идёт любое действие, остальные кнопки заблокированы: нет двойных кликов и гонок.
-  const busy = useIsMutating() > 0
+  const { game, store, busy, lastResult, setLastResult } = useShopContext()
+  const products = useStoreProducts(store.id)
+  const orders = usePendingOrders(store.id)
 
   const [selling, setSelling] = useState<StoreProduct | null>(null)
   const [ordering, setOrdering] = useState<StoreProduct | null>(null)
-  const [lastResult, setLastResult] = useState<LastResult | null>(null)
   const [addingProduct, setAddingProduct] = useState(false)
 
   const inTransit = useMemo(() => {
@@ -43,22 +34,8 @@ export function ShopPage() {
     return totals
   }, [orders.data])
 
-  if (game.isPending) return <LoadingState label="Загружаем партию…" />
-  if (game.isError) {
-    if (game.error instanceof ApiError && game.error.code === 'NO_ACTIVE_GAME') return <NoGameScreen />
-    return (
-      <div className="mx-auto mt-16 max-w-md px-4">
-        <ErrorState error={game.error} onRetry={() => game.refetch()} />
-      </div>
-    )
-  }
-  if (game.data.status === 'BANKRUPT') return <BankruptcyScreen game={game.data} />
-  if (!store) return <ErrorState error={new Error('В партии нет точек')} />
-
   return (
-    <div className="min-h-screen bg-slate-50">
-      <ShopHeader game={game.data} busy={busy} />
-
+    <>
       <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-3">
         <div className="space-y-4 lg:col-span-2">
           <Card
@@ -105,8 +82,8 @@ export function ShopPage() {
           />
           {lastResult?.kind === 'day' && <DaySummaryPanel summary={lastResult.summary} />}
           {lastResult?.kind === 'simulation' && <SimulationPanel result={lastResult.result} />}
-          <ProgressionPanel progression={game.data.progression} busy={busy} />
-          <LockedFeatures features={game.data.features} />
+          <ProgressionPanel progression={game.progression} busy={busy} />
+          <LockedFeatures features={game.features} />
         </div>
       </main>
 
@@ -117,6 +94,6 @@ export function ShopPage() {
         inTransit={ordering ? (inTransit[ordering.product] ?? 0) : 0}
         onClose={() => setOrdering(null)}
       />
-    </div>
+    </>
   )
 }

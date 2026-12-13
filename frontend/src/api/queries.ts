@@ -1,6 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { api, ApiError, request } from './client'
+import type { RuleWrite } from './types'
+
+export type RuleLogFilters = {
+  rule?: number
+  product?: number
+  result?: 'ORDER_CREATED' | 'SKIPPED'
+  day_from?: number
+  day_to?: number
+  page?: number
+}
 
 /** Ключи кэша. Любое действие с деньгами/остатками инвалидирует всё «игровое» состояние. */
 export const queryKeys = {
@@ -8,12 +18,16 @@ export const queryKeys = {
   storeProducts: (storeId: number) => ['store-products', storeId] as const,
   pendingOrders: (storeId: number) => ['purchase-orders', 'CREATED', storeId] as const,
   assortmentOptions: (storeId: number) => ['assortment-options', storeId] as const,
+  rules: ['rules'] as const,
+  ruleLogs: (filters: RuleLogFilters) => ['rule-logs', filters] as const,
 }
 const GAME_STATE_PREFIXES = [
   ['game'],
   ['store-products'],
   ['purchase-orders'],
   ['assortment-options'],
+  ['rules'],
+  ['rule-logs'],
 ]
 
 function retryOnlyNetwork(failureCount: number, error: unknown): boolean {
@@ -151,4 +165,37 @@ export function useAddProduct() {
 
 export function useUpgrade() {
   return useGameMutation(() => request(api.POST('/api/game/upgrade/')))
+}
+
+// --- Автоматизация ---------------------------------------------------------------------------
+
+export function useRules(enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.rules,
+    queryFn: () => request(api.GET('/api/rules/', { params: { query: { page_size: 100 } } })),
+    enabled,
+    retry: retryOnlyNetwork,
+  })
+}
+
+export function useRuleLogs(filters: RuleLogFilters, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.ruleLogs(filters),
+    queryFn: () =>
+      request(api.GET('/api/rule-logs/', { params: { query: { ...filters, page_size: 20 } } })),
+    enabled,
+    placeholderData: (previous) => previous,
+    retry: retryOnlyNetwork,
+  })
+}
+
+export function useCreateRule() {
+  return useGameMutation((body: RuleWrite) => request(api.POST('/api/rules/', { body })))
+}
+
+export type RuleUpdateVariables = { id: number; changes: Partial<RuleWrite> }
+export function useUpdateRule() {
+  return useGameMutation(({ id, changes }: RuleUpdateVariables) =>
+    request(api.PATCH('/api/rules/{id}/', { params: { path: { id } }, body: changes })),
+  )
 }

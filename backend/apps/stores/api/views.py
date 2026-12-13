@@ -5,8 +5,10 @@ from rest_framework.decorators import action
 from rest_framework.request import Request
 from rest_framework.response import Response
 
+from apps.automation.services.rules import covering_rules
 from apps.catalog.models import Product
 from apps.common.api import error_responses
+from apps.forecasting.services.demand import expected_demand
 from apps.game.services.access import get_active_game
 from apps.stores.api.serializers import (
     AssortmentOptionsSerializer,
@@ -62,6 +64,13 @@ class StoreProductViewSet(
     def get_queryset(self) -> QuerySet[StoreProduct]:
         return StoreProduct.objects.filter(store__game=get_active_game()).select_related("product")
 
+    def get_serializer(self, *args, **kwargs):
+        """Добавляет к товарам вычисляемые поля: ожидаемый спрос и действующее правило."""
+        instance = args[0] if args else kwargs.get("instance")
+        if instance is not None:
+            _enrich(instance if isinstance(instance, list | tuple) else [instance])
+        return super().get_serializer(*args, **kwargs)
+
     @extend_schema(
         summary="Добавить товар в ассортимент",
         description=(
@@ -78,6 +87,7 @@ class StoreProductViewSet(
         sp = add_product(
             store_id=data.validated_data["store"], product_id=data.validated_data["product"]
         )
+        _enrich([sp])
         return Response(StoreProductSerializer(sp).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
@@ -94,6 +104,7 @@ class StoreProductViewSet(
         data = StoreProductUpdateSerializer(data=request.data)
         data.is_valid(raise_exception=True)
         sp = update_store_product(store_product_id=int(kwargs["pk"]), **data.validated_data)
+        _enrich([sp])
         return Response(StoreProductSerializer(sp).data)
 
 
@@ -106,3 +117,14 @@ class ProductViewSet(viewsets.ReadOnlyModelViewSet):
     filterset_fields = ("category", "available_from_stage")
     search_fields = ("name", "code", "category")
     ordering_fields = ("name", "purchase_price", "base_demand")
+
+
+def _enrich(store_products) -> None:
+    items = [sp for sp in store_products if isinstance(sp, StoreProduct)]
+    if not items:
+        return
+    game = get_active_game()
+    rules_by_sp = covering_rules(items)
+    for sp in items:
+        sp.expected_demand_value = expected_demand(sp, game)
+        sp.automation_rule_id = rules_by_sp.get(sp.id)

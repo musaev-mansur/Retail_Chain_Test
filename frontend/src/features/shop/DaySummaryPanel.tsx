@@ -45,6 +45,9 @@ function Events({ events }: { events: readonly DayEvent[] }) {
 /** Сводка обработанного дня: покупатели, деньги, упущенный спрос, события, утренние доставки. */
 export function DaySummaryPanel({ summary }: { summary: DaySummary }) {
   const c = summary.customers
+  // Пропусков правил бывает много — прячем под раскрытие, сработавшие показываем сразу.
+  const skippedRules = summary.events.filter((e) => e.kind === 'RULE_SKIPPED')
+  const mainEvents = summary.events.filter((e) => e.kind !== 'RULE_SKIPPED')
   const result = summary.result.startsWith('-') ? 'bad' : 'good'
   return (
     <Card title={`Итоги дня ${summary.day}`} className="border-l-4 border-indigo-400">
@@ -72,11 +75,21 @@ export function DaySummaryPanel({ summary }: { summary: DaySummary }) {
         </div>
       )}
 
-      {summary.events.length > 0 && (
+      {mainEvents.length > 0 && (
         <div className="mt-3">
           <h3 className="mb-1 text-sm font-medium text-slate-700">События</h3>
-          <Events events={summary.events} />
+          <Events events={mainEvents} />
         </div>
+      )}
+      {skippedRules.length > 0 && (
+        <details className="mt-2 text-sm" data-testid="skipped-rules">
+          <summary className="cursor-pointer text-slate-600">
+            Правил без заказа: {skippedRules.length} — почему
+          </summary>
+          <div className="mt-1">
+            <Events events={skippedRules} />
+          </div>
+        </details>
       )}
 
       <div className="mt-3 rounded-lg bg-indigo-50 p-3">

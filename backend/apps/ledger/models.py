@@ -19,8 +19,6 @@ class OperationType(models.TextChoices):
     PURCHASE = "PURCHASE", "Поставка"
     EXPENSE = "EXPENSE", "Расход"
     UPGRADE = "UPGRADE", "Инвестиция (развитие)"
-    TRANSFER_OUT = "TRANSFER_OUT", "Перемещение товара: отправка"
-    TRANSFER_IN = "TRANSFER_IN", "Перемещение товара: приёмка"
     CASH_TRANSFER_OUT = "CASH_TRANSFER_OUT", "Перевод денег: списание"
     CASH_TRANSFER_IN = "CASH_TRANSFER_IN", "Перевод денег: зачисление"
     OWNER_WITHDRAWAL = "OWNER_WITHDRAWAL", "Изъятие владельцем"
@@ -35,14 +33,9 @@ OUTFLOW_TYPES = (
     OperationType.CASH_TRANSFER_OUT,
     OperationType.OWNER_WITHDRAWAL,
 )
-NO_CASH_TYPES = (OperationType.TRANSFER_OUT, OperationType.TRANSFER_IN)
-# Парные операции между точками: обе половины несут один transfer_group.
-TRANSFER_TYPES = (
-    OperationType.TRANSFER_OUT,
-    OperationType.TRANSFER_IN,
-    OperationType.CASH_TRANSFER_OUT,
-    OperationType.CASH_TRANSFER_IN,
-)
+# Перевод денег между точками сети (оборотный капитал новой точки): обе половины пары несут
+# один transfer_group.
+TRANSFER_TYPES = (OperationType.CASH_TRANSFER_OUT, OperationType.CASH_TRANSFER_IN)
 
 
 class ExpenseKind(models.TextChoices):
@@ -89,11 +82,11 @@ class Operation(AppendOnlyModel):
         related_name="operations",
     )
     transfer_group = models.UUIDField(
-        "группа перемещения",
+        "группа перевода",
         null=True,
         blank=True,
         db_index=True,
-        help_text="Общий идентификатор у пары OUT/IN",
+        help_text="Общий идентификатор пары CASH_TRANSFER_OUT / CASH_TRANSFER_IN",
     )
     batch_id = models.UUIDField("пакет генерации", null=True, blank=True, db_index=True)
     comment = models.TextField("комментарий", blank=True, default="")
@@ -121,9 +114,7 @@ class Operation(AppendOnlyModel):
             ),
             models.CheckConstraint(
                 condition=(
-                    Q(type__in=INFLOW_TYPES, amount__gt=0)
-                    | Q(type__in=OUTFLOW_TYPES, amount__lt=0)
-                    | Q(type__in=NO_CASH_TYPES, amount=0)
+                    Q(type__in=INFLOW_TYPES, amount__gt=0) | Q(type__in=OUTFLOW_TYPES, amount__lt=0)
                 ),
                 name="operation_amount_sign_matches_type",
             ),
@@ -178,7 +169,7 @@ class OperationLine(AppendOnlyModel):
         "цена за единицу",
         max_digits=14,
         decimal_places=2,
-        help_text="Цена продажи / закупки. Для перемещений — 0 (денег нет).",
+        help_text="Цена продажи / закупки",
     )
     unit_cost = models.DecimalField(
         "себестоимость единицы",

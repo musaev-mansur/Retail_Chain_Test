@@ -284,6 +284,82 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/rule-logs/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Каждая вечерняя проверка правила по товару: срабатывание (заявка) или пропуск с причиной. */
+        get: operations["rule_logs_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rule-logs/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Каждая вечерняя проверка правила по товару: срабатывание (заявка) или пропуск с причиной. */
+        get: operations["rule_logs_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rules/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Автоправила активной партии. Удаления нет — правило выключают (is_active=false). */
+        get: operations["rules_list"];
+        put?: never;
+        /**
+         * Создать автоправило
+         * @description Доступно с этапа «Магазин» (иначе 409 FEATURE_LOCKED). Правило на товар перекрывает правило «все товары»; два активных правила одного уровня — 409 RULE_CONFLICT. FIXED_QTY требует order_qty, UP_TO_COVER — cover_days.
+         */
+        post: operations["rules_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/rules/{id}/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Автоправила активной партии. Удаления нет — правило выключают (is_active=false). */
+        get: operations["rules_retrieve"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Изменить / включить / выключить автоправило
+         * @description Автоправила активной партии. Удаления нет — правило выключают (is_active=false).
+         */
+        patch: operations["rules_partial_update"];
+        trace?: never;
+    };
     "/api/sales/": {
         parameters: {
             query?: never;
@@ -430,6 +506,12 @@ export interface components {
             operations: components["schemas"]["Operation"][];
             order: components["schemas"]["PurchaseOrder"];
         };
+        /**
+         * @description * `FIXED_QTY` - Заказать N шт.
+         *     * `UP_TO_COVER` - Довести запас до спроса × N дней
+         * @enum {string}
+         */
+        ActionEnum: "FIXED_QTY" | "UP_TO_COVER";
         /** @description Итог действия для тоста: что изменилось. */
         ActionResult: {
             message: string;
@@ -468,6 +550,51 @@ export interface components {
             slots_free: number;
             options: components["schemas"]["AssortmentOption"][];
         };
+        AutomationRule: {
+            readonly id: number;
+            /** Точка */
+            readonly store: number;
+            /**
+             * Товар
+             * @description Пусто — правило для всех товаров точки
+             */
+            readonly product: number | null;
+            readonly product_name: string | null;
+            /** Порог: остаток меньше, шт. */
+            readonly threshold: number;
+            /** Действие */
+            readonly action: components["schemas"]["ActionEnum"];
+            readonly action_display: string;
+            /** Заказать, шт. */
+            readonly order_qty: number | null;
+            /** Покрыть дней спроса */
+            readonly cover_days: number | null;
+            /** При нехватке денег */
+            readonly on_insufficient_funds: components["schemas"]["OnInsufficientFundsEnum"];
+            readonly on_insufficient_funds_display: string;
+            /**
+             * Резерв: расходы на N дней
+             * @description Не заказывать, если после оплаты в кассе останется меньше аренды и зарплаты на N дней. Пусто — без резерва.
+             */
+            readonly reserve_days: number | null;
+            /**
+             * Активно
+             * @default true
+             */
+            readonly is_active: boolean;
+            /**
+             * Создано
+             * Format: date-time
+             */
+            readonly created_at: string;
+            /**
+             * @description Сколько заявок создало правило
+             * @default 0
+             */
+            readonly fired_count: number;
+            /** @description День последнего срабатывания */
+            readonly last_fired_day: number | null;
+        };
         CustomerStats: {
             /** @description Пришло покупателей */
             total: number;
@@ -482,7 +609,7 @@ export interface components {
             units_lost: number;
         };
         DayEvent: {
-            /** @description DELIVERED, REJECTED, SOLD_OUT, BANKRUPTCY, CASH_WARNING, … */
+            /** @description DELIVERED, REJECTED, SOLD_OUT, BANKRUPTCY, CASH_WARNING, RULE_FIRED, RULE_SKIPPED */
             kind: string;
             message: string;
         };
@@ -538,8 +665,15 @@ export interface components {
         DeliveryInfo: {
             order_id: number;
             store_id: number;
+            /** @description Автоправило, создавшее заявку */
+            rule_id: number | null;
             status: string;
+            /** @description Заказано, шт. */
             items_qty: number;
+            /** @description Принято, шт. */
+            items_delivered: number;
+            /** @description Принято не всё (правило с PARTIAL) */
+            partial: boolean;
             /** Format: decimal */
             goods_amount: string;
             /** Format: decimal */
@@ -671,6 +805,12 @@ export interface components {
              */
             paid: string;
         };
+        /**
+         * @description * `REJECT` - Не заказывать
+         *     * `PARTIAL` - Закупить на сколько хватает
+         * @enum {string}
+         */
+        OnInsufficientFundsEnum: "REJECT" | "PARTIAL";
         Operation: {
             readonly id: number;
             /** Игровой день */
@@ -713,9 +853,9 @@ export interface components {
             /** Заявка */
             readonly purchase_order: number | null;
             /**
-             * Группа перемещения
+             * Группа перевода
              * Format: uuid
-             * @description Общий идентификатор у пары OUT/IN
+             * @description Общий идентификатор пары CASH_TRANSFER_OUT / CASH_TRANSFER_IN
              */
             readonly transfer_group: string | null;
             /**
@@ -737,7 +877,7 @@ export interface components {
             /**
              * Цена за единицу
              * Format: decimal
-             * @description Цена продажи / закупки. Для перемещений — 0 (денег нет).
+             * @description Цена продажи / закупки
              */
             unit_price: string;
             /**
@@ -764,6 +904,21 @@ export interface components {
         OrderItemRequest: {
             product: number;
             qty: number;
+        };
+        PaginatedAutomationRuleList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["AutomationRule"][];
         };
         PaginatedOperationList: {
             /** @example 123 */
@@ -810,6 +965,21 @@ export interface components {
             previous?: string | null;
             results: components["schemas"]["PurchaseOrder"][];
         };
+        PaginatedRuleTriggerLogList: {
+            /** @example 123 */
+            count: number;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=4
+             */
+            next?: string | null;
+            /**
+             * Format: uri
+             * @example http://api.example.org/accounts/?page=2
+             */
+            previous?: string | null;
+            results: components["schemas"]["RuleTriggerLog"][];
+        };
         PaginatedStoreList: {
             /** @example 123 */
             count: number;
@@ -839,6 +1009,21 @@ export interface components {
              */
             previous?: string | null;
             results: components["schemas"]["StoreProduct"][];
+        };
+        /** @description Создание и изменение (PATCH — частично). Бизнес-проверки — в сервисе. */
+        PatchedRuleWriteRequest: {
+            store?: number;
+            /** @description id товара; null — правило на все товары точки */
+            product?: number | null;
+            /** @description Срабатывает, если остаток ниже */
+            threshold?: number;
+            action?: components["schemas"]["ActionEnum"];
+            order_qty?: number | null;
+            cover_days?: number | null;
+            on_insufficient_funds?: components["schemas"]["OnInsufficientFundsEnum"];
+            /** @description Не заказывать, если после оплаты останется меньше расходов на N дней */
+            reserve_days?: number | null;
+            is_active?: boolean;
         };
         /** @description Меняются только цена и участие в ассортименте; остаток — только через журнал. */
         PatchedStoreProductUpdateRequest: {
@@ -1038,6 +1223,69 @@ export interface components {
             /** @description Чего не хватает */
             hint: string;
         };
+        /**
+         * @description * `ORDER_CREATED` - Создана заявка
+         *     * `SKIPPED` - Пропущено
+         * @enum {string}
+         */
+        ResultEnum: "ORDER_CREATED" | "SKIPPED";
+        RuleTriggerLog: {
+            readonly id: number;
+            /** Правило */
+            readonly rule: number;
+            /** Товар */
+            readonly product: number;
+            readonly product_name: string;
+            /** Игровой день */
+            readonly game_day: number;
+            /** Остаток при проверке */
+            readonly stock_checked: number;
+            /** В пути */
+            readonly in_transit: number;
+            /** Порог */
+            readonly threshold: number;
+            /**
+             * Ожидаемый спрос, шт./день
+             * Format: decimal
+             */
+            readonly forecast_used: string | null;
+            /** Нужно было, шт. */
+            readonly qty_wanted: number;
+            /** Заказано, шт. */
+            readonly qty_calculated: number;
+            /** Результат */
+            readonly result: components["schemas"]["ResultEnum"];
+            readonly result_display: string;
+            /** Причина пропуска */
+            readonly skip_reason: components["schemas"]["SkipReasonEnum"];
+            readonly skip_reason_display: string;
+            /** Заявка */
+            readonly purchase_order: number | null;
+            readonly order_status: string | null;
+            readonly order_reject_reason: string | null;
+            /** Сообщение */
+            readonly message: string;
+            /**
+             * Создано
+             * Format: date-time
+             */
+            readonly created_at: string;
+        };
+        /** @description Создание и изменение (PATCH — частично). Бизнес-проверки — в сервисе. */
+        RuleWriteRequest: {
+            store: number;
+            /** @description id товара; null — правило на все товары точки */
+            product: number | null;
+            /** @description Срабатывает, если остаток ниже */
+            threshold: number;
+            action: components["schemas"]["ActionEnum"];
+            order_qty?: number | null;
+            cover_days?: number | null;
+            on_insufficient_funds?: components["schemas"]["OnInsufficientFundsEnum"];
+            /** @description Не заказывать, если после оплаты останется меньше расходов на N дней */
+            reserve_days?: number | null;
+            is_active?: boolean;
+        };
         SaleItemRequest: {
             /** @description id товара (Product) */
             product: number;
@@ -1090,6 +1338,18 @@ export interface components {
             reconcile: components["schemas"]["ReconcileReport"];
             message: string;
         };
+        /**
+         * @description * `ABOVE_THRESHOLD` - Остаток не ниже порога
+         *     * `IN_TRANSIT` - С учётом товара в пути запаса хватает
+         *     * `TARGET_BELOW_THRESHOLD` - Цель запаса не выше порога
+         *     * `NO_CAPACITY` - Нет места на полке
+         *     * `RESERVE` - Резерв денег на расходы
+         *     * `NO_FUNDS` - Не хватает денег
+         *     * `OVERRIDDEN` - Перекрыто правилом на товар
+         *     * `NOT_IN_ASSORTMENT` - Товара нет в ассортименте
+         * @enum {string}
+         */
+        SkipReasonEnum: "ABOVE_THRESHOLD" | "IN_TRANSIT" | "TARGET_BELOW_THRESHOLD" | "NO_CAPACITY" | "RESERVE" | "NO_FUNDS" | "OVERRIDDEN" | "NOT_IN_ASSORTMENT";
         /**
          * @description * `KIOSK` - Ларёк
          *     * `SHOP` - Магазин
@@ -1149,6 +1409,13 @@ export interface components {
             readonly avg_cost: string;
             /** В ассортименте */
             readonly is_active: boolean;
+            /**
+             * Format: decimal
+             * @description Ожидаемый спрос, шт./день (то же, что использует автоправило)
+             */
+            readonly expected_demand: string | null;
+            /** @description Действующее на товар активное правило (с учётом перекрытия) */
+            readonly automation_rule: number | null;
         };
         StoreProductCreateRequest: {
             store: number;
@@ -1169,14 +1436,12 @@ export interface components {
          *     * `PURCHASE` - Поставка
          *     * `EXPENSE` - Расход
          *     * `UPGRADE` - Инвестиция (развитие)
-         *     * `TRANSFER_OUT` - Перемещение товара: отправка
-         *     * `TRANSFER_IN` - Перемещение товара: приёмка
          *     * `CASH_TRANSFER_OUT` - Перевод денег: списание
          *     * `CASH_TRANSFER_IN` - Перевод денег: зачисление
          *     * `OWNER_WITHDRAWAL` - Изъятие владельцем
          * @enum {string}
          */
-        TypeEnum: "CAPITAL_INIT" | "SALE" | "PURCHASE" | "EXPENSE" | "UPGRADE" | "TRANSFER_OUT" | "TRANSFER_IN" | "CASH_TRANSFER_OUT" | "CASH_TRANSFER_IN" | "OWNER_WITHDRAWAL";
+        TypeEnum: "CAPITAL_INIT" | "SALE" | "PURCHASE" | "EXPENSE" | "UPGRADE" | "CASH_TRANSFER_OUT" | "CASH_TRANSFER_IN" | "OWNER_WITHDRAWAL";
         UpgradeResult: {
             message: string;
             from_stage: string;
@@ -1467,13 +1732,11 @@ export interface operations {
                  *     * `PURCHASE` - Поставка
                  *     * `EXPENSE` - Расход
                  *     * `UPGRADE` - Инвестиция (развитие)
-                 *     * `TRANSFER_OUT` - Перемещение товара: отправка
-                 *     * `TRANSFER_IN` - Перемещение товара: приёмка
                  *     * `CASH_TRANSFER_OUT` - Перевод денег: списание
                  *     * `CASH_TRANSFER_IN` - Перевод денег: зачисление
                  *     * `OWNER_WITHDRAWAL` - Изъятие владельцем
                  */
-                type?: ("CAPITAL_INIT" | "CASH_TRANSFER_IN" | "CASH_TRANSFER_OUT" | "EXPENSE" | "OWNER_WITHDRAWAL" | "PURCHASE" | "SALE" | "TRANSFER_IN" | "TRANSFER_OUT" | "UPGRADE")[];
+                type?: ("CAPITAL_INIT" | "CASH_TRANSFER_IN" | "CASH_TRANSFER_OUT" | "EXPENSE" | "OWNER_WITHDRAWAL" | "PURCHASE" | "SALE" | "UPGRADE")[];
             };
             header?: never;
             path?: never;
@@ -1786,6 +2049,242 @@ export interface operations {
             };
             /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rule_logs_list: {
+        parameters: {
+            query?: {
+                day_from?: number;
+                day_to?: number;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                product?: number;
+                /**
+                 * @description * `ORDER_CREATED` - Создана заявка
+                 *     * `SKIPPED` - Пропущено
+                 */
+                result?: "ORDER_CREATED" | "SKIPPED";
+                rule?: number;
+                /** @description A search term. */
+                search?: string;
+                /**
+                 * @description * `ABOVE_THRESHOLD` - Остаток не ниже порога
+                 *     * `IN_TRANSIT` - С учётом товара в пути запаса хватает
+                 *     * `TARGET_BELOW_THRESHOLD` - Цель запаса не выше порога
+                 *     * `NO_CAPACITY` - Нет места на полке
+                 *     * `RESERVE` - Резерв денег на расходы
+                 *     * `NO_FUNDS` - Не хватает денег
+                 *     * `OVERRIDDEN` - Перекрыто правилом на товар
+                 *     * `NOT_IN_ASSORTMENT` - Товара нет в ассортименте
+                 */
+                skip_reason?: "ABOVE_THRESHOLD" | "IN_TRANSIT" | "NOT_IN_ASSORTMENT" | "NO_CAPACITY" | "NO_FUNDS" | "OVERRIDDEN" | "RESERVE" | "TARGET_BELOW_THRESHOLD";
+                store?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedRuleTriggerLogList"];
+                };
+            };
+        };
+    };
+    rule_logs_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this срабатывание правила. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RuleTriggerLog"];
+                };
+            };
+        };
+    };
+    rules_list: {
+        parameters: {
+            query?: {
+                /**
+                 * @description * `FIXED_QTY` - Заказать N шт.
+                 *     * `UP_TO_COVER` - Довести запас до спроса × N дней
+                 */
+                action?: "FIXED_QTY" | "UP_TO_COVER";
+                is_active?: boolean;
+                /** @description Which field to use when ordering the results. */
+                ordering?: string;
+                /** @description A page number within the paginated result set. */
+                page?: number;
+                /** @description Number of results to return per page. */
+                page_size?: number;
+                product?: number;
+                /** @description A search term. */
+                search?: string;
+                store?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedAutomationRuleList"];
+                };
+            };
+        };
+    };
+    rules_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RuleWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["RuleWriteRequest"];
+                "multipart/form-data": components["schemas"]["RuleWriteRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRule"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    rules_retrieve: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this автоправило. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRule"];
+                };
+            };
+        };
+    };
+    rules_partial_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description A unique integer value identifying this автоправило. */
+                id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PatchedRuleWriteRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["PatchedRuleWriteRequest"];
+                "multipart/form-data": components["schemas"]["PatchedRuleWriteRequest"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationRule"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

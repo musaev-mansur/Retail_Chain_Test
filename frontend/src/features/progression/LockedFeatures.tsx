@@ -1,6 +1,11 @@
+import { Link } from 'react-router-dom'
+
 import type { FeatureState } from '../../api/types'
 import { Card } from '../../components/ui/Card'
 import { cn } from '../../lib/cn'
+
+/** Разделы, которые уже есть в игре; остальные открытые функции появятся в следующих версиях. */
+const FEATURE_ROUTES: Record<string, string> = { AUTOMATION: '/automation' }
 
 /** Функции по этапам: закрытые — с замком и пояснением, на каком этапе откроются. */
 export function LockedFeatures({ features }: { features: readonly FeatureState[] }) {
@@ -22,9 +27,15 @@ export function LockedFeatures({ features }: { features: readonly FeatureState[]
                 {feature.label}
               </p>
               <p className="text-xs">
-                {feature.available
-                  ? 'Открыто — раздел появится в следующей версии игры'
-                  : `Откроется на этапе «${feature.available_from_label}»`}
+                {!feature.available ? (
+                  `Откроется на этапе «${feature.available_from_label}»`
+                ) : FEATURE_ROUTES[feature.code] ? (
+                  <Link to={FEATURE_ROUTES[feature.code]} className="text-indigo-700 hover:underline">
+                    Открыто — перейти в раздел →
+                  </Link>
+                ) : (
+                  'Открыто — раздел появится в следующей версии игры'
+                )}
               </p>
             </div>
           </li>

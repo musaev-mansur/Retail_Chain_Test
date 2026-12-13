@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
-# Быстрая проверка учёта через REST API (сценарий ручной проверки, шаги 1–15).
+# Быстрая проверка учёта через REST API (сценарий ручной проверки, шаги 1–19).
 #
-# ВНИМАНИЕ: шаги 1 и 14 начинают НОВУЮ ПАРТИЮ (POST /api/game/reset/). Текущая партия уходит в архив
+# ВНИМАНИЕ: шаги 1, 14 и 16 начинают НОВУЮ ПАРТИЮ (POST /api/game/reset/). Текущая партия уходит в архив
 # (is_active=false) — её данные не удаляются, но играть в ней дальше будет нельзя.
 #
 # Запуск (backend должен быть запущен: docker compose up -d):
@@ -213,6 +213,45 @@ py "print(f\"  {d['message']}\"); print(f\"  дней {d['days_simulated']}/{d['
 check "$(py "print(str(d['reconcile']['ok']).lower())")" "сверка после симуляции: расхождений 0"
 
 step 15 "Итоговая сверка"
+call GET /reconcile/
+expect 200
+py "print(f\"  ok={d['ok']}, операций {d['operations_count']}, расхождений {d['discrepancies_count']}\")"
+check "$(py "print(str(d['ok']).lower())")" "расхождений 0"
+
+step 16 "Автоправила в ларьке закрыты; 7 дней и расширение до магазина"
+call POST /game/reset/ '{"confirm": true, "seed": 42, "starting_capital": "60000.00"}'
+expect 201
+STORE=$(py "print(d['stores'][0]['id'])")
+WATER=$(curl -s "$A/products/?search=water" | "$PY" -c "import json,sys; print(json.load(sys.stdin)['results'][0]['id'])")
+RULE_BODY="{\"store\": $STORE, \"product\": $WATER, \"threshold\": 50, \"action\": \"UP_TO_COVER\", \"cover_days\": 3, \"on_insufficient_funds\": \"PARTIAL\", \"reserve_days\": 2}"
+call POST /rules/ "$RULE_BODY"
+expect 409
+py "print(f\"  {d['code']}: {d['message']}\")"
+for _ in 1 2 3 4 5 6 7; do request POST /game/next-day/; [ "$CODE" = "200" ] || die "next-day → HTTP $CODE"; done
+echo "  прожито 7 дней"
+call POST /game/upgrade/
+expect 200
+py "print(f\"  {d['message']} | этап {d['to_stage']} | касса {d['cash_before']} → {d['cash_after']}\")"
+
+step 17 "Автоправило: вода < 50 → довести запас до спроса на 3 дня"
+call POST /rules/ "$RULE_BODY"
+expect 201
+RULE=$(py "print(d['id'])")
+py "print(f\"  правило #{d['id']}: {d['product_name']} < {d['threshold']} → {d['action_display']} ({d['cover_days']} дн.), при нехватке денег — {d['on_insufficient_funds_display']}, резерв {d['reserve_days']} дн.\")"
+call POST /rules/ "$RULE_BODY"
+expect 409
+py "print(f\"  второе такое же правило: {d['code']}: {d['message']}\")"
+
+step 18 "Следующий день: правило срабатывает вечером, заявка приходит утром"
+call POST /game/next-day/
+expect 200
+py "[print(f\"  {e['kind']}: {e['message']}\") for e in d['events'] if e['kind'].startswith('RULE')]; m=d['morning']; [print(f\"  утро: {e['message']}\") for e in m['events']]"
+check "$(py "print(str(any(x['rule_id']==$RULE and x['status']=='DELIVERED' for x in d['morning']['deliveries'])).lower())")" "утренняя доставка создана правилом #$RULE"
+call GET "/rule-logs/?rule=$RULE"
+expect 200
+py "[print(f\"  лог: день {x['game_day']}, {x['result_display']}, {x['message']} → заявка {x['purchase_order']} ({x['order_status']})\") for x in d['results']]"
+
+step 19 "Сверка после автозакупки"
 call GET /reconcile/
 expect 200
 py "print(f\"  ok={d['ok']}, операций {d['operations_count']}, расхождений {d['discrepancies_count']}\")"

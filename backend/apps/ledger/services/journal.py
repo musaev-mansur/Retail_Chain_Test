@@ -38,7 +38,6 @@ from apps.common.errors import (
 from apps.common.money import format_rub, is_money, moving_average_cost, to_money
 from apps.ledger.models import (
     INFLOW_TYPES,
-    NO_CASH_TYPES,
     OUTFLOW_TYPES,
     Operation,
     OperationLine,
@@ -48,8 +47,8 @@ from apps.procurement.models import PurchaseOrder
 from apps.stores.models import Store, StoreProduct
 
 # Типы операций со строками и знак qty в строках.
-_INCOMING_LINE_TYPES = (OperationType.PURCHASE, OperationType.TRANSFER_IN)
-_OUTGOING_LINE_TYPES = (OperationType.SALE, OperationType.TRANSFER_OUT)
+_INCOMING_LINE_TYPES = (OperationType.PURCHASE,)
+_OUTGOING_LINE_TYPES = (OperationType.SALE,)
 # Для этих типов сумма операции = ± Σ line_amount.
 _AMOUNT_FROM_LINES = {OperationType.SALE: 1, OperationType.PURCHASE: -1}
 
@@ -58,7 +57,7 @@ _AMOUNT_FROM_LINES = {OperationType.SALE: 1, OperationType.PURCHASE: -1}
 class LineSpec:
     product_id: int
     qty: int  # знаковый: + приход, − расход
-    unit_price: Decimal  # цена продажи/закупки; для перемещений 0
+    unit_price: Decimal  # цена продажи / закупки
     # Себестоимость входящих единиц (для средней). None → unit_price. Для расхода не задаётся:
     # берётся текущий avg_cost точки.
     unit_cost: Decimal | None = None
@@ -193,8 +192,6 @@ def _validate_shape(
         raise ValueError(f"{op_type}: amount должен быть > 0")
     if op_type in OUTFLOW_TYPES and amount >= 0:
         raise ValueError(f"{op_type}: amount должен быть < 0")
-    if op_type in NO_CASH_TYPES and amount != 0:
-        raise ValueError(f"{op_type}: amount должен быть 0")
     if (triggered_by == TriggeredBy.RULE) != (rule is not None):
         raise ValueError("rule задаётся тогда и только тогда, когда triggered_by=RULE")
 

@@ -17,6 +17,7 @@ from decimal import Decimal
 from django.db import transaction
 from django.db.models import Sum
 
+from apps.automation.models import InsufficientFundsPolicy
 from apps.catalog.models import Product
 from apps.common.enums import TriggeredBy
 from apps.common.errors import (
@@ -47,6 +48,7 @@ class AcceptResult:
     order: PurchaseOrder
     accepted: bool
     operations: list[Operation] = field(default_factory=list)
+    partial: bool = False  # заявка правила с PARTIAL: принято не всё (не хватило денег)
 
 
 # --- Создание -------------------------------------------------------------------------------
@@ -172,6 +174,18 @@ def accept_order_locked(
     store = Store.objects.select_for_update().get(pk=order.store_id)
     lines = list(order.lines.select_related("product").order_by("id"))
     total = order.goods_amount + order.delivery_fee
+    deliver = {line.id: line.qty_requested for line in lines}
+
+    if store.cash_balance < total and _partial_allowed(order):
+        # Заявка правила с политикой PARTIAL: принимаем сколько хватает (строки — по порядку).
+        budget = store.cash_balance - order.delivery_fee
+        for line in lines:
+            take = min(line.qty_requested, int(budget // line.unit_price)) if budget > 0 else 0
+            deliver[line.id] = take
+            budget -= take * line.unit_price
+        if any(deliver.values()):
+            total = sum((deliver[ln.id] * ln.unit_price for ln in lines), Decimal("0"))
+            total += order.delivery_fee
 
     if store.cash_balance < total:
         return _reject(
@@ -212,15 +226,18 @@ def accept_order_locked(
         "purchase_order": order,
         "batch_id": batch_id,
     }
+    goods_paid = sum((deliver[ln.id] * ln.unit_price for ln in lines), Decimal("0"))
+    partial = goods_paid < order.goods_amount
     operations = [
         post_operation(
             op_type=OperationType.PURCHASE,
-            amount=-order.goods_amount,
+            amount=-to_money(goods_paid),
             lines=[
-                LineSpec(product_id=ln.product_id, qty=ln.qty_requested, unit_price=ln.unit_price)
+                LineSpec(product_id=ln.product_id, qty=deliver[ln.id], unit_price=ln.unit_price)
                 for ln in lines
+                if deliver[ln.id] > 0
             ],
-            comment=f"Приёмка заявки #{order.id}",
+            comment=f"Приёмка заявки #{order.id}" + (" (частично)" if partial else ""),
             **common,
         )
     ]
@@ -236,12 +253,19 @@ def accept_order_locked(
         )
 
     for line in lines:
-        line.qty_delivered = line.qty_requested
+        line.qty_delivered = deliver[line.id]
     PurchaseOrderLine.objects.bulk_update(lines, ["qty_delivered"])
     order.status = OrderStatus.DELIVERED
     order.processed_day = game.current_day
     order.save(update_fields=["status", "processed_day", "updated_at"])
-    return AcceptResult(order=order, accepted=True, operations=operations)
+    return AcceptResult(order=order, accepted=True, operations=operations, partial=partial)
+
+
+def _partial_allowed(order: PurchaseOrder) -> bool:
+    """Частичная приёмка — только для заявок правил с политикой PARTIAL; ручные — всё или ничего."""
+    return order.rule_id is not None and (
+        order.rule.on_insufficient_funds == InsufficientFundsPolicy.PARTIAL
+    )
 
 
 def _reject(game: Game, order: PurchaseOrder, *, code: str, reason: str) -> AcceptResult:

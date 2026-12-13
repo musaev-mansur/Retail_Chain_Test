@@ -129,3 +129,8 @@ class FeatureLocked(DomainError):
 class AlreadyInAssortment(DomainError):
     code = "ALREADY_IN_ASSORTMENT"
     default_message = "Товар уже в ассортименте точки"
+
+
+class RuleConflict(DomainError):
+    code = "RULE_CONFLICT"
+    default_message = "Для этого товара уже есть активное правило"

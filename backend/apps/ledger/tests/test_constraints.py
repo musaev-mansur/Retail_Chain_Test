@@ -1,6 +1,5 @@
 """CHECK-ограничения журнала срабатывают на уровне БД (ORM-валидация не вызывается)."""
 
-import uuid
 from decimal import Decimal
 
 import pytest
@@ -48,7 +47,6 @@ def test_cash_after_cannot_be_negative(store):
         (OperationType.CAPITAL_INIT, Decimal("0.00"), {}),
         (OperationType.UPGRADE, Decimal("10.00"), {}),
         (OperationType.OWNER_WITHDRAWAL, Decimal("10.00"), {}),
-        (OperationType.TRANSFER_OUT, Decimal("10.00"), {"transfer_group": uuid.uuid4()}),
     ],
 )
 def test_amount_sign_must_match_type(store, op_type, amount, extra):
