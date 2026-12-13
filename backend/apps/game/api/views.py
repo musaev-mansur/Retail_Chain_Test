@@ -16,8 +16,13 @@ from apps.game.api.serializers import (
 from apps.game.models import Game
 from apps.game.services.access import get_active_game
 from apps.game.services.day_cycle import next_day, simulate
-from apps.game.services.lifecycle import create_new_game
-from apps.game.services.progression import evaluate_progression, feature_states, upgrade_stage
+from apps.game.services.lifecycle import create_demo_chain_game, create_new_game
+from apps.game.services.progression import (
+    evaluate_progression,
+    feature_states,
+    network_info,
+    upgrade_stage,
+)
 
 
 def _serialize(game: Game) -> dict:
@@ -25,6 +30,7 @@ def _serialize(game: Game) -> dict:
     game = Game.objects.select_related("owner_wallet").prefetch_related("stores").get(pk=game.pk)
     game.progression = evaluate_progression(game)
     game.features = feature_states(game)
+    game.network = network_info(game)
     return GameStateSerializer(game).data
 
 
@@ -120,3 +126,19 @@ class UpgradeView(APIView):
         ).data
         body["game"] = _serialize(result.game)
         return Response(body)
+
+
+@extend_schema(tags=["Игра"])
+class DemoChainView(APIView):
+    @extend_schema(
+        summary="Демо: партия на этапе «Сеть»",
+        description=(
+            "Новая партия (текущая — в архив), которую бот доводит до этапа «Сеть» обычными "
+            "действиями: дозакупка, расширение, автоправило, открытие второй точки. Все операции "
+            "в журнале, сверка сходится. Занимает ~20–30 секунд."
+        ),
+        request=None,
+        responses={201: GameStateSerializer, **error_responses(400, 409)},
+    )
+    def post(self, request: Request) -> Response:
+        return Response(_serialize(create_demo_chain_game()), status=status.HTTP_201_CREATED)

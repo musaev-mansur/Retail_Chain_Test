@@ -34,7 +34,7 @@ export function LockedFeatures({ features }: { features: readonly FeatureState[]
                     Открыто — перейти в раздел →
                   </Link>
                 ) : (
-                  'Открыто — раздел появится в следующей версии игры'
+                  'Открыто — кнопка «Открыть новую точку» в блоке «Сеть»'
                 )}
               </p>
             </div>

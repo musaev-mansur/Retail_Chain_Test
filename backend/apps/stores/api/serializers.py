@@ -97,6 +97,17 @@ class ProductSerializer(serializers.ModelSerializer):
         read_only_fields = fields
 
 
+class OpenStoreSerializer(serializers.Serializer):
+    source_store = serializers.IntegerField(
+        min_value=1, help_text="Точка, с которой списываются плата и стартовые деньги"
+    )
+
+
+class OpenStoreResultSerializer(serializers.Serializer):
+    message = serializers.CharField()
+    store = StoreSerializer()
+
+
 class StoreProductCreateSerializer(serializers.Serializer):
     store = serializers.IntegerField(min_value=1)
     product = serializers.IntegerField(min_value=1, help_text="id товара справочника")

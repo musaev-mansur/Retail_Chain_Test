@@ -16,10 +16,10 @@ function qty(value: string | null | undefined): string {
 
 /** Экран «Адаптация»: базовый спрос → прогноз по прошлым продажам, лог изменений, сброс. */
 export function AdaptationPage() {
-  const { busy } = useShopContext()
-  const forecasts = useForecasts()
+  const { store, busy } = useShopContext()
+  const forecasts = useForecasts(store.id)
   const [page, setPage] = useState(1)
-  const logs = useAdaptationLogs(page)
+  const logs = useAdaptationLogs(page, store.id)
   const reset = useResetAdaptation()
   const toast = useToast()
   const [confirming, setConfirming] = useState(false)

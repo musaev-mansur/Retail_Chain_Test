@@ -95,3 +95,105 @@ def _starting_products(order_spec: dict[str, int]) -> dict[str, Product]:
     if missing:
         raise InvalidInput("В справочнике нет товаров стартовой заявки", details={"codes": missing})
     return products
+
+
+# --- Демо: партия на этапе «Сеть» -------------------------------------------------------------
+
+DEMO_SEED = 42
+DEMO_MAX_DAYS = 120
+_DEMO_RULE = {
+    "threshold": 30,
+    "action": "UP_TO_COVER",
+    "cover_days": 4,
+    "on_insufficient_funds": "PARTIAL",
+    "reserve_days": 2,
+}
+
+
+def create_demo_chain_game(*, seed: int = DEMO_SEED) -> Game:
+    """Новая партия, которую бот доводит до сети через обычные сервисы игры.
+
+    Бот: в ларьке — ежедневная дозакупка (запас на 3 дня спроса в пределах денег); при выполненных
+    условиях — расширение, затем ассортимент магазина и одно автоправило «все товары»; на этапе
+    «Сеть» — открытие второй точки с тем же правилом и ещё один день. Все действия — обычные
+    операции журнала, сверка сходится.
+    """
+    from apps.automation.services.rules import create_rule
+    from apps.game.services.day_cycle import next_day
+    from apps.game.services.progression import evaluate_progression, open_store, upgrade_stage
+
+    game = create_new_game(seed=seed)
+    store = game.stores.get()
+    for _ in range(DEMO_MAX_DAYS):
+        game.refresh_from_db()
+        if game.stage == Stage.CHAIN:
+            break
+        if evaluate_progression(game).all_met:
+            upgrade_stage()
+            game.refresh_from_db()
+            if game.stage == Stage.SHOP:
+                _demo_fill_assortment(game, store)
+                create_rule(store_id=store.id, product_id=None, **_DEMO_RULE)
+                _demo_restock(game, store)
+            continue
+        if game.stage == Stage.KIOSK:
+            _demo_restock(game, store)
+        if next_day().bankrupt:
+            raise InvalidInput("Демо не дошло до сети: банкротство")
+    else:
+        raise InvalidInput(f"Демо не дошло до сети за {DEMO_MAX_DAYS} дней")
+
+    second = open_store(source_store_id=store.id).store
+    _demo_fill_assortment(game, second)
+    create_rule(store_id=second.id, product_id=None, **_DEMO_RULE)
+    next_day()  # вечером правило новой точки заказывает товар, утром он на полках
+    return Game.objects.get(pk=game.pk)
+
+
+def _demo_value(product: Product) -> Decimal:
+    return (product.base_sale_price - product.purchase_price) * product.base_demand
+
+
+def _demo_fill_assortment(game: Game, store: Store) -> None:
+    from apps.game.services.access import is_stage_reached
+    from apps.stores.models import StoreProduct
+    from apps.stores.services.assortment import add_product
+
+    limit = rules.STAGE_PARAMS[game.stage].max_products
+    have = set(
+        StoreProduct.objects.filter(store=store, is_active=True).values_list(
+            "product_id", flat=True
+        )
+    )
+    candidates = sorted(
+        (
+            p
+            for p in Product.objects.exclude(id__in=have)
+            if is_stage_reached(game, p.available_from_stage)
+        ),
+        key=_demo_value,
+        reverse=True,
+    )
+    for product in candidates[: max(0, limit - len(have))]:
+        add_product(store_id=store.id, product_id=product.id)
+
+
+def _demo_restock(game: Game, store: Store) -> None:
+    import math
+
+    from apps.forecasting.services.demand import expected_demand
+    from apps.procurement.services.orders import accept_order, create_order
+    from apps.stores.models import StoreProduct
+
+    store.refresh_from_db()
+    budget = store.cash_balance - (store.daily_rent + store.daily_salary) * 2 - rules.DELIVERY_FEE
+    items = []
+    shelf = StoreProduct.objects.filter(store=store, is_active=True).select_related("product")
+    for sp in sorted(shelf, key=lambda sp: _demo_value(sp.product), reverse=True):
+        target = min(sp.capacity, math.ceil(expected_demand(sp, game) * 3))
+        qty = min(target - sp.stock, int(budget // sp.product.purchase_price)) if budget > 0 else 0
+        if qty > 0:
+            items.append(OrderItem(sp.product_id, qty))
+            budget -= qty * sp.product.purchase_price
+    if items:
+        accept_order(order_id=create_order(store_id=store.id, items=items).id)

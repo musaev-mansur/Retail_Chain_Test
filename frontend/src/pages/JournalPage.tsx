@@ -70,18 +70,18 @@ function OperationDetails({ op }: { op: Operation }) {
 
 /** Журнал операций: серверная пагинация, поиск, фильтры, раскрытие строки. */
 export function JournalPage() {
-  const { game } = useShopContext()
+  const { store } = useShopContext()
   const [filters, setFilters] = useState<OperationFilters>({ page: 1 })
   const [searchInput, setSearchInput] = useState('')
   const [open, setOpen] = useState<number | null>(null)
-  const operations = useOperations(filters)
-  const products = useStoreProducts(game.stores[0]?.id)
+  const operations = useOperations({ ...filters, store: store.id })
+  const products = useStoreProducts(store.id)
   const set = (patch: Partial<OperationFilters>) => setFilters((f) => ({ ...f, ...patch, page: 1 }))
   const num = (value: string) => (value ? Number(value) : undefined)
 
   return (
     <main className="mx-auto max-w-6xl px-4 py-4">
-      <Card title="Журнал операций">
+      <Card title={`Журнал операций · ${store.name}`}>
         <form
           className="mb-3 flex flex-wrap gap-2"
           onSubmit={(e) => {
@@ -114,21 +114,6 @@ export function JournalPage() {
               </option>
             ))}
           </select>
-          {game.stores.length > 1 && (
-            <select
-              aria-label="Точка"
-              className={field}
-              value={filters.store ?? ''}
-              onChange={(e) => set({ store: num(e.target.value) })}
-            >
-              <option value="">Все точки</option>
-              {game.stores.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.name}
-                </option>
-              ))}
-            </select>
-          )}
           <select
             aria-label="Товар"
             className={field}

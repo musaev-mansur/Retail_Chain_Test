@@ -4,6 +4,7 @@ import { api, ApiError, request } from './client'
 import type { RuleWrite } from './types'
 
 export type RuleLogFilters = {
+  store?: number
   rule?: number
   product?: number
   result?: 'ORDER_CREATED' | 'SKIPPED'
@@ -167,16 +168,27 @@ export function useAddProduct() {
   )
 }
 
+export function useOpenStore() {
+  return useGameMutation((sourceStore: number) =>
+    request(api.POST('/api/stores/open/', { body: { source_store: sourceStore } })),
+  )
+}
+
+export function useDemoChain() {
+  return useGameMutation(() => request(api.POST('/api/game/demo-chain/')))
+}
+
 export function useUpgrade() {
   return useGameMutation(() => request(api.POST('/api/game/upgrade/')))
 }
 
 // --- Автоматизация ---------------------------------------------------------------------------
 
-export function useRules(enabled: boolean) {
+export function useRules(storeId: number, enabled: boolean) {
   return useQuery({
-    queryKey: queryKeys.rules,
-    queryFn: () => request(api.GET('/api/rules/', { params: { query: { page_size: 100 } } })),
+    queryKey: [...queryKeys.rules, storeId],
+    queryFn: () =>
+      request(api.GET('/api/rules/', { params: { query: { store: storeId, page_size: 100 } } })),
     enabled,
     retry: retryOnlyNetwork,
   })
@@ -206,19 +218,24 @@ export function useUpdateRule() {
 
 // --- Адаптация -------------------------------------------------------------------------------
 
-export function useForecasts() {
+export function useForecasts(storeId: number) {
   return useQuery({
-    queryKey: ['forecasts'],
-    queryFn: () => request(api.GET('/api/forecasts/', { params: { query: { page_size: 200 } } })),
+    queryKey: ['forecasts', storeId],
+    queryFn: () =>
+      request(api.GET('/api/forecasts/', { params: { query: { store: storeId, page_size: 200 } } })),
     retry: retryOnlyNetwork,
   })
 }
 
-export function useAdaptationLogs(page: number) {
+export function useAdaptationLogs(page: number, storeId: number) {
   return useQuery({
-    queryKey: ['adaptation-logs', page],
+    queryKey: ['adaptation-logs', storeId, page],
     queryFn: () =>
-      request(api.GET('/api/adaptation-logs/', { params: { query: { page, page_size: 20 } } })),
+      request(
+        api.GET('/api/adaptation-logs/', {
+          params: { query: { page, forecast__store: storeId, page_size: 20 } },
+        }),
+      ),
     placeholderData: (previous) => previous,
     retry: retryOnlyNetwork,
   })

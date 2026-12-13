@@ -7,6 +7,7 @@ import { Button } from '../components/ui/Button'
 import { Card } from '../components/ui/Card'
 import { ErrorState, LoadingState } from '../components/ui/StateViews'
 import { LockedFeatures } from '../features/progression/LockedFeatures'
+import { NetworkPanel } from '../features/progression/NetworkPanel'
 import { ProgressionPanel } from '../features/progression/ProgressionPanel'
 import { ActionsPanel } from '../features/shop/ActionsPanel'
 import { AddProductDialog } from '../features/shop/AddProductDialog'
@@ -18,7 +19,7 @@ import { SellDialog } from '../features/shop/SellDialog'
 import { SimulationPanel } from '../features/shop/SimulationPanel'
 
 export function ShopPage() {
-  const { game, store, busy, lastResult, setLastResult } = useShopContext()
+  const { game, store, busy, lastResult, setLastResult, selectStore } = useShopContext()
   const products = useStoreProducts(store.id)
   const orders = usePendingOrders(store.id)
 
@@ -130,6 +131,7 @@ export function ShopPage() {
           {lastResult?.kind === 'day' && <DaySummaryPanel summary={lastResult.summary} />}
           {lastResult?.kind === 'simulation' && <SimulationPanel result={lastResult.result} />}
           <ProgressionPanel progression={game.progression} busy={busy} />
+          <NetworkPanel game={game} store={store} busy={busy} onOpened={selectStore} />
           <LockedFeatures features={game.features} />
         </div>
       </main>

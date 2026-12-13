@@ -37,7 +37,7 @@ class AdaptationLogViewSet(viewsets.ReadOnlyModelViewSet):
 
     queryset = AdaptationLog.objects.none()  # для схемы; данные — в get_queryset
     serializer_class = AdaptationLogSerializer
-    filterset_fields = ("kind", "forecast__product", "game_day")
+    filterset_fields = ("kind", "forecast__product", "forecast__store", "game_day")
     ordering = ("-id",)
 
     def get_queryset(self) -> QuerySet[AdaptationLog]:

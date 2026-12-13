@@ -23,6 +23,7 @@ export function AppLayout() {
   const game = useGame()
   const busy = useIsMutating() > 0
   const [lastResult, setLastResult] = useState<LastResult | null>(null)
+  const [storeId, setStoreId] = useState<number | null>(null)
 
   if (game.isPending) return <LoadingState label="Загружаем партию…" />
   if (game.isError) {
@@ -34,15 +35,23 @@ export function AppLayout() {
     )
   }
   if (game.data.status === 'BANKRUPT') return <BankruptcyScreen game={game.data} />
-  const store = game.data.stores[0]
+  // Выбранная точка; после сброса или демо её может не быть — тогда первая.
+  const store = game.data.stores.find((s) => s.id === storeId) ?? game.data.stores[0]
   if (!store) return <ErrorState error={new Error('В партии нет точек')} />
 
-  const context: ShopContext = { game: game.data, store, busy, lastResult, setLastResult }
+  const context: ShopContext = {
+    game: game.data,
+    store,
+    busy,
+    lastResult,
+    setLastResult,
+    selectStore: setStoreId,
+  }
   const automationLocked = !game.data.features.find((f) => f.code === 'AUTOMATION')?.available
 
   return (
     <div className="min-h-screen bg-slate-50">
-      <ShopHeader game={game.data} busy={busy} />
+      <ShopHeader game={game.data} store={store} busy={busy} onSelectStore={setStoreId} />
       <nav className="border-b border-slate-200 bg-white" aria-label="Разделы">
         <div className="mx-auto flex max-w-6xl gap-1 overflow-x-auto px-4">
           {SECTIONS.map((section) => (
@@ -69,7 +78,8 @@ export function AppLayout() {
           ))}
         </div>
       </nav>
-      <Outlet context={context} />
+      {/* key: при смене точки страницы начинают с чистых фильтров */}
+      <Outlet key={store.id} context={context} />
     </div>
   )
 }

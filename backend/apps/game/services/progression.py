@@ -9,6 +9,7 @@ SHOP → CHAIN: касса ≥ CHAIN_UPGRADE.min_cash и прибыль за п�
 Все числа — в config/settings/game_rules.py; тексты «что откроется» собираются из тех же чисел.
 """
 
+import uuid
 from dataclasses import dataclass, field
 from decimal import Decimal
 
@@ -16,10 +17,16 @@ from django.db import transaction
 
 from apps.catalog.models import Product
 from apps.common.enums import Stage, TriggeredBy
-from apps.common.errors import FeatureLocked, MaxStageReached, StageRequirementsNotMet
+from apps.common.errors import (
+    FeatureLocked,
+    InsufficientFunds,
+    MaxStageReached,
+    StageRequirementsNotMet,
+    StoreLimitReached,
+)
 from apps.common.money import format_rub
 from apps.game.models import Game
-from apps.game.services.access import is_stage_reached, lock_game_for_action
+from apps.game.services.access import get_store, is_stage_reached, lock_game_for_action
 from apps.ledger.models import Operation, OperationType
 from apps.ledger.services.journal import post_operation
 from apps.reports.services.summary import build_summary
@@ -324,4 +331,107 @@ def require_feature(game: Game, feature: str) -> None:
         raise FeatureLocked(
             f"{rules.FEATURE_LABELS[feature]} откроются на этапе «{Stage(stage).label}»",
             details={"feature": feature, "required_stage": stage, "current_stage": game.stage},
+        )
+
+
+# --- Сеть: открытие новой точки ----------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class NetworkInfo:
+    available: bool  # этап «Сеть» открыт
+    stores_count: int
+    max_stores: int
+    new_store_fee: Decimal  # UPGRADE с текущей точки
+    working_capital: Decimal  # стартовые деньги новой точки (CASH_TRANSFER)
+
+
+@dataclass(frozen=True)
+class OpenStoreResult:
+    store: Store
+    operations: list[Operation]
+    message: str
+
+
+def network_info(game: Game) -> NetworkInfo:
+    return NetworkInfo(
+        available=is_stage_reached(game, Stage.CHAIN),
+        stores_count=Store.objects.filter(game=game).count(),
+        max_stores=rules.STAGE_PARAMS[game.stage].max_stores,
+        new_store_fee=rules.CHAIN_UPGRADE.new_store_fee,
+        working_capital=rules.CHAIN_UPGRADE.new_store_working_capital,
+    )
+
+
+def open_store(*, source_store_id: int) -> OpenStoreResult:
+    """Новая точка сети: плата UPGRADE с текущей точки + стартовые деньги парой CASH_TRANSFER.
+
+    Новая точка — магазин с пустыми полками; товар — через «Добавить товар» и заявки.
+    Денег «из воздуха» нет: всё, что получает новая точка, списано с текущей.
+    """
+    with transaction.atomic():
+        game = lock_game_for_action()
+        require_feature(game, "MULTI_STORE")
+        source = get_store(game, source_store_id, for_update=True)
+        count = Store.objects.filter(game=game).count()
+        limit = rules.STAGE_PARAMS[game.stage].max_stores
+        if count >= limit:
+            raise StoreLimitReached(
+                f"В сети уже {count} точек — это предел", details={"max": limit}
+            )
+        fee = rules.CHAIN_UPGRADE.new_store_fee
+        capital = rules.CHAIN_UPGRADE.new_store_working_capital
+        if source.cash_balance < fee + capital:
+            raise InsufficientFunds(
+                f"Для открытия точки нужно {format_rub(fee + capital)} (плата {format_rub(fee)} + "
+                f"стартовые деньги {format_rub(capital)}), в кассе «{source.name}» "
+                f"{format_rub(source.cash_balance)}",
+                details={"required": str(fee + capital), "available": str(source.cash_balance)},
+            )
+
+        params = rules.STAGE_PARAMS[Stage.CHAIN]
+        store = Store.objects.create(
+            game=game,
+            name=f"Магазин №{count + 1}",
+            kind=StoreKind.SHOP,
+            opened_on_day=game.current_day,
+            daily_rent=params.daily_rent,
+            daily_salary=params.daily_salary,
+        )
+        day, group = game.current_day, uuid.uuid4()
+        operations = [
+            post_operation(
+                store=source,
+                op_type=OperationType.UPGRADE,
+                amount=-fee,
+                game_day=day,
+                triggered_by=TriggeredBy.MANUAL,
+                comment=f"Открытие точки «{store.name}»",
+            ),
+            post_operation(
+                store=source,
+                op_type=OperationType.CASH_TRANSFER_OUT,
+                amount=-capital,
+                game_day=day,
+                triggered_by=TriggeredBy.MANUAL,
+                transfer_group=group,
+                comment=f"Стартовые деньги для «{store.name}»",
+            ),
+            post_operation(
+                store=store,
+                op_type=OperationType.CASH_TRANSFER_IN,
+                amount=capital,
+                game_day=day,
+                triggered_by=TriggeredBy.MANUAL,
+                transfer_group=group,
+                comment=f"Стартовые деньги от «{source.name}»",
+            ),
+        ]
+        return OpenStoreResult(
+            store=store,
+            operations=operations,
+            message=(
+                f"Открыта точка «{store.name}»: плата {format_rub(fee)} (инвестиция), "
+                f"стартовые деньги {format_rub(capital)} переведены из «{source.name}»"
+            ),
         )

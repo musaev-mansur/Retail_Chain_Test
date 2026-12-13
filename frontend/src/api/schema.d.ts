@@ -48,7 +48,7 @@ export interface paths {
         put?: never;
         /**
          * Сбросить адаптацию
-         * @description Прогноз каждого товара = базовый спрос, alpha = по умолчанию, счётчик наблюдений = 0; в лог — запись RESET. Журнал операций не меняется.
+         * @description Прогноз каждого товара = спрос по модели игры (база × цена × поток этапа), alpha = по умолчанию, счётчик наблюдений = 0; в лог — запись RESET. Журнал операций не меняется.
          */
         post: operations["adaptation_reset_create"];
         delete?: never;
@@ -102,6 +102,26 @@ export interface paths {
         get: operations["game_retrieve"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/game/demo-chain/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Демо: партия на этапе «Сеть»
+         * @description Новая партия (текущая — в архив), которую бот доводит до этапа «Сеть» обычными действиями: дозакупка, расширение, автоправило, открытие второй точки. Все операции в журнале, сверка сходится. Занимает ~20–30 секунд.
+         */
+        post: operations["game_demo_chain_create"];
         delete?: never;
         options?: never;
         head?: never;
@@ -560,6 +580,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/stores/open/": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Открыть новую точку сети
+         * @description Только на этапе «Сеть» (иначе 409 FEATURE_LOCKED). С исходной точки списываются плата (UPGRADE, инвестиция) и стартовые деньги новой точки (CASH_TRANSFER_OUT → CASH_TRANSFER_IN). Новая точка — магазин с пустыми полками.
+         */
+        post: operations["stores_open_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/withdrawals/": {
         parameters: {
             query?: never;
@@ -917,6 +957,7 @@ export interface components {
             readonly stores: components["schemas"]["Store"][];
             readonly progression: components["schemas"]["Progression"];
             readonly features: components["schemas"]["FeatureState"][];
+            readonly network: components["schemas"]["Network"];
         };
         /**
          * @description * `ACTIVE` - Идёт
@@ -947,12 +988,30 @@ export interface components {
              */
             paid: string;
         };
+        Network: {
+            /** @description Этап «Сеть» открыт — можно открывать точки */
+            available: boolean;
+            stores_count: number;
+            max_stores: number;
+            /** Format: decimal */
+            new_store_fee: string;
+            /** Format: decimal */
+            working_capital: string;
+        };
         /**
          * @description * `REJECT` - Не заказывать
          *     * `PARTIAL` - Закупить на сколько хватает
          * @enum {string}
          */
         OnInsufficientFundsEnum: "REJECT" | "PARTIAL";
+        OpenStoreRequest: {
+            /** @description Точка, с которой списываются плата и стартовые деньги */
+            source_store: number;
+        };
+        OpenStoreResult: {
+            message: string;
+            store: components["schemas"]["Store"];
+        };
         Operation: {
             readonly id: number;
             /** Игровой день */
@@ -1662,6 +1721,7 @@ export interface operations {
         parameters: {
             query?: {
                 forecast__product?: number;
+                forecast__store?: number;
                 game_day?: number;
                 /**
                  * @description * `UPDATE` - Обновление
@@ -1823,6 +1883,43 @@ export interface operations {
             };
             /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    game_demo_chain_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameState"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2902,6 +2999,58 @@ export interface operations {
             };
             /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+        };
+    };
+    stores_open_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OpenStoreRequest"];
+                "application/x-www-form-urlencoded": components["schemas"]["OpenStoreRequest"];
+                "multipart/form-data": components["schemas"]["OpenStoreRequest"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OpenStoreResult"];
+                };
+            };
+            /** @description Некорректные данные (VALIDATION_ERROR, INVALID_INPUT) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Не найдено (NOT_FOUND, NO_ACTIVE_GAME) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Error"];
+                };
+            };
+            /** @description Нарушение бизнес-правила (INSUFFICIENT_FUNDS, INSUFFICIENT_STOCK, …) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };

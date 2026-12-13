@@ -6,7 +6,7 @@ import { Button } from '../../components/ui/Button'
 import { EmptyState, ErrorState, LoadingState } from '../../components/ui/StateViews'
 import { cn } from '../../lib/cn'
 
-type Props = { rules: readonly AutomationRule[]; products: readonly StoreProduct[] }
+type Props = { storeId: number; rules: readonly AutomationRule[]; products: readonly StoreProduct[] }
 
 const ORDER_STATUS: Record<string, string> = {
   CREATED: 'в пути',
@@ -17,9 +17,9 @@ const ORDER_STATUS: Record<string, string> = {
 const selectClass = 'rounded-lg border border-slate-300 px-2 py-1.5 text-sm'
 
 /** Лог срабатываний и пропусков правил с фильтрами и серверной пагинацией. */
-export function RuleLog({ rules, products }: Props) {
+export function RuleLog({ storeId, rules, products }: Props) {
   const [filters, setFilters] = useState<RuleLogFilters>({ page: 1 })
-  const logs = useRuleLogs(filters, true)
+  const logs = useRuleLogs({ ...filters, store: storeId }, true)
   const set = (patch: Partial<RuleLogFilters>) => setFilters((f) => ({ ...f, ...patch, page: 1 }))
   const num = (value: string) => (value ? Number(value) : undefined)
 

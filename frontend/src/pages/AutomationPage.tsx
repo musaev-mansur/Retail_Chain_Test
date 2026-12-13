@@ -16,7 +16,7 @@ export function AutomationPage() {
   const { game, store, busy } = useShopContext()
   const feature = game.features.find((f) => f.code === 'AUTOMATION')
   const unlocked = Boolean(feature?.available)
-  const rules = useRules(unlocked)
+  const rules = useRules(store.id, unlocked)
   const products = useStoreProducts(store.id)
   // null — диалог закрыт; 'new' — создание; правило — редактирование.
   const [editing, setEditing] = useState<AutomationRule | 'new' | null>(null)
@@ -70,7 +70,7 @@ export function AutomationPage() {
       </Card>
 
       <Card title="Лог срабатываний">
-        <RuleLog rules={rules.data?.results ?? []} products={productList} />
+        <RuleLog storeId={store.id} rules={rules.data?.results ?? []} products={productList} />
       </Card>
 
       {editing !== null && (

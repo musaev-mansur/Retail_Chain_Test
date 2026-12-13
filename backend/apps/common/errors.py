@@ -134,3 +134,8 @@ class AlreadyInAssortment(DomainError):
 class RuleConflict(DomainError):
     code = "RULE_CONFLICT"
     default_message = "Для этого товара уже есть активное правило"
+
+
+class StoreLimitReached(DomainError):
+    code = "STORE_LIMIT_REACHED"
+    default_message = "Достигнут предел числа точек"

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 
 import { useReconcile } from '../../api/queries'
-import type { Game, ReconcileReport } from '../../api/types'
+import type { Game, ReconcileReport, Store } from '../../api/types'
 import { Button } from '../../components/ui/Button'
 import { Dialog } from '../../components/ui/Dialog'
 import { useToast } from '../../components/ui/toast-context'
@@ -9,11 +9,10 @@ import { cn } from '../../lib/cn'
 import { formatMoney } from '../../lib/money'
 import { STAGE_THEME } from '../../lib/stage'
 
-type Props = { game: Game; busy: boolean }
+type Props = { game: Game; store: Store; busy: boolean; onSelectStore: (storeId: number) => void }
 
-/** Шапка: день, этап, касса магазина и (отдельно!) деньги владельца, кнопка «Сверить». */
-export function ShopHeader({ game, busy }: Props) {
-  const store = game.stores[0]
+/** Шапка: точка (в сети — переключатель), день, этап, касса точки и (отдельно!) деньги владельца. */
+export function ShopHeader({ game, store, busy, onSelectStore }: Props) {
   const reconcile = useReconcile()
   const toast = useToast()
   const [report, setReport] = useState<ReconcileReport | null>(null)
@@ -40,9 +39,26 @@ export function ShopHeader({ game, busy }: Props) {
             {theme.icon}
           </span>
           <div>
-            <h1 className="text-lg font-semibold text-slate-900" data-testid="store-title">
-              {store?.name ?? 'От ларька до торговой сети'}
-            </h1>
+            {game.stores.length > 1 ? (
+              <select
+                aria-label="Точка сети"
+                value={store.id}
+                onChange={(e) => onSelectStore(Number(e.target.value))}
+                disabled={busy}
+                className="rounded-lg border border-slate-300 bg-white py-0.5 pr-8 pl-2 text-lg font-semibold text-slate-900"
+                data-testid="store-select"
+              >
+                {game.stores.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            ) : (
+              <h1 className="text-lg font-semibold text-slate-900" data-testid="store-title">
+                {store.name}
+              </h1>
+            )}
             <p className="flex flex-wrap items-center gap-x-2 text-sm text-slate-500">
               <span className="font-medium text-slate-700">День {game.current_day}</span>
               <span className={cn('rounded-full px-2 py-0.5 text-xs ring-1', theme.badge)}>
@@ -57,7 +73,7 @@ export function ShopHeader({ game, busy }: Props) {
           <div className="rounded-lg bg-emerald-50 px-3 py-2 ring-1 ring-emerald-200">
             <dt className="text-xs text-emerald-700">Касса точки</dt>
             <dd className="text-lg font-semibold text-emerald-900 tabular-nums" data-testid="store-cash">
-              {store ? formatMoney(store.cash_balance) : '—'}
+              {formatMoney(store.cash_balance)}
             </dd>
           </div>
           <div className="rounded-lg bg-violet-50 px-3 py-2 ring-1 ring-violet-200">

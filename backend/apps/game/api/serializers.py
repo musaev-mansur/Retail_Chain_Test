@@ -74,14 +74,23 @@ class FeatureStateSerializer(serializers.Serializer):
     available_from_label = serializers.CharField()
 
 
+class NetworkSerializer(serializers.Serializer):
+    available = serializers.BooleanField(help_text="Этап «Сеть» открыт — можно открывать точки")
+    stores_count = serializers.IntegerField()
+    max_stores = serializers.IntegerField()
+    new_store_fee = serializers.DecimalField(max_digits=14, decimal_places=2)
+    working_capital = serializers.DecimalField(max_digits=14, decimal_places=2)
+
+
 class GameStateSerializer(GameSerializer):
     """Партия + прогресс развития и доступность функций (для экрана «Развитие» и замков в UI)."""
 
     progression = ProgressionSerializer(read_only=True)
     features = FeatureStateSerializer(many=True, read_only=True)
+    network = NetworkSerializer(read_only=True)
 
     class Meta(GameSerializer.Meta):
-        fields = (*GameSerializer.Meta.fields, "progression", "features")
+        fields = (*GameSerializer.Meta.fields, "progression", "features", "network")
         read_only_fields = fields
 
 

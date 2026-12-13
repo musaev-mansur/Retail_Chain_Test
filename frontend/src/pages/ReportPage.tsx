@@ -29,11 +29,11 @@ function Row({ label, value, strong, minus }: { label: string; value: string; st
 
 /** Отчёт за период: выручка − себестоимость − расходы = результат; изъятия и инвестиции отдельно. */
 export function ReportPage() {
-  const { game } = useShopContext()
+  const { game, store } = useShopContext()
   const [fromDay, setFromDay] = useState('1')
   const [toDay, setToDay] = useState(String(game.current_day))
   const [period, setPeriod] = useState<SummaryPeriod>({ from_day: 1, to_day: game.current_day })
-  const summary = useSummary(period)
+  const summary = useSummary({ ...period, store: store.id })
   const reconcile = useReconcile()
   const toast = useToast()
 
@@ -55,7 +55,7 @@ export function ReportPage() {
 
   return (
     <main className="mx-auto grid max-w-6xl gap-4 px-4 py-4 lg:grid-cols-2">
-      <Card title="Результат за период">
+      <Card title={`Результат за период · ${store.name}`}>
         <form onSubmit={apply} className="mb-4 flex flex-wrap items-end gap-2 text-sm">
           <label>
             <span className="mb-1 block text-slate-600">С дня</span>
@@ -121,15 +121,15 @@ export function ReportPage() {
         <Card title="Деньги на конец периода">
           {summary.data && (
             <dl className="text-sm">
-              <Row label="Касса точек" value={summary.data.cash_end} />
+              <Row label="Касса точки" value={summary.data.cash_end} />
               <Row label="У владельца (отдельно от кассы)" value={summary.data.owner_balance} />
             </dl>
           )}
         </Card>
         <Card title="Сверка с журналом">
           <p className="mb-3 text-sm text-slate-600">
-            Пересчитывает кассу, остатки, сумму у владельца и себестоимость по всем операциям и
-            сравнивает с текущими значениями.
+            Пересчитывает кассу, остатки, сумму у владельца и себестоимость по всем операциям всех
+            точек сети и сравнивает с текущими значениями.
           </p>
           <Button onClick={runReconcile} loading={reconcile.isPending}>
             Сверить

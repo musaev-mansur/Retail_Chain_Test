@@ -10,8 +10,11 @@ from apps.catalog.models import Product
 from apps.common.api import error_responses
 from apps.forecasting.services.demand import expected_demand
 from apps.game.services.access import get_active_game
+from apps.game.services.progression import open_store
 from apps.stores.api.serializers import (
     AssortmentOptionsSerializer,
+    OpenStoreResultSerializer,
+    OpenStoreSerializer,
     ProductSerializer,
     StoreProductCreateSerializer,
     StoreProductSerializer,
@@ -30,6 +33,24 @@ class StoreViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self) -> QuerySet[Store]:
         return Store.objects.filter(game=get_active_game()).order_by("id")
+
+    @extend_schema(
+        summary="Открыть новую точку сети",
+        description=(
+            "Только на этапе «Сеть» (иначе 409 FEATURE_LOCKED). С исходной точки списываются плата "
+            "(UPGRADE, инвестиция) и стартовые деньги новой точки (CASH_TRANSFER_OUT → "
+            "CASH_TRANSFER_IN). Новая точка — магазин с пустыми полками."
+        ),
+        request=OpenStoreSerializer,
+        responses={201: OpenStoreResultSerializer, **error_responses(400, 404, 409)},
+    )
+    @action(detail=False, methods=["post"], url_path="open")
+    def open(self, request: Request) -> Response:
+        data = OpenStoreSerializer(data=request.data)
+        data.is_valid(raise_exception=True)
+        result = open_store(source_store_id=data.validated_data["source_store"])
+        body = {"message": result.message, "store": result.store}
+        return Response(OpenStoreResultSerializer(body).data, status=status.HTTP_201_CREATED)
 
     @extend_schema(
         summary="Варианты ассортимента точки",

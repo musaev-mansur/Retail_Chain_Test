@@ -14,6 +14,8 @@ export type ShopContext = {
   busy: boolean
   lastResult: LastResult | null
   setLastResult: (result: LastResult | null) => void
+  /** Переключить выбранную точку сети. */
+  selectStore: (storeId: number) => void
 }
 
 export function useShopContext(): ShopContext {

@@ -87,8 +87,8 @@ export function ProgressionPanel({ progression, busy }: { progression: Progressi
     >
       {progression.is_max || !next ? (
         <p className="text-sm text-slate-700">
-          Достигнут последний этап — «{progression.stage_label}». Открытие новых точек — в следующих
-          версиях.
+          Достигнут последний этап — «{progression.stage_label}». Новые точки открываются в блоке
+          «Сеть».
         </p>
       ) : (
         <div className="space-y-4">
