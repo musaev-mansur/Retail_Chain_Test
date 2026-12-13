@@ -25,6 +25,19 @@ export function ShopPage() {
   const [selling, setSelling] = useState<StoreProduct | null>(null)
   const [ordering, setOrdering] = useState<StoreProduct | null>(null)
   const [addingProduct, setAddingProduct] = useState(false)
+  const [search, setSearch] = useState('')
+  const [category, setCategory] = useState('')
+  const [lowOnly, setLowOnly] = useState(false)
+
+  // Поиск и фильтр — на клиенте: все товары точки (до 15) уже загружены одним запросом.
+  const allItems = products.data?.results ?? []
+  const categories = [...new Set(allItems.map((p) => p.category))].sort()
+  const visibleItems = allItems.filter(
+    (p) =>
+      p.product_name.toLowerCase().includes(search.trim().toLowerCase()) &&
+      (!category || p.category === category) &&
+      (!lowOnly || p.stock * 4 < p.capacity),
+  )
 
   const inTransit = useMemo(() => {
     const totals: Record<number, number> = {}
@@ -51,13 +64,47 @@ export function ShopPage() {
             ) : products.isError ? (
               <ErrorState error={products.error} onRetry={() => products.refetch()} />
             ) : (
-              <ProductsList
-                items={products.data.results}
-                inTransit={inTransit}
-                busy={busy}
-                onSell={setSelling}
-                onOrder={setOrdering}
-              />
+              <>
+                <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                  <input
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                    placeholder="Поиск товара"
+                    aria-label="Поиск товара"
+                    className="min-w-40 flex-1 rounded-lg border border-slate-300 px-2 py-1.5"
+                    data-testid="product-search"
+                  />
+                  <select
+                    value={category}
+                    onChange={(e) => setCategory(e.target.value)}
+                    aria-label="Категория"
+                    className="rounded-lg border border-slate-300 px-2 py-1.5"
+                  >
+                    <option value="">Все категории</option>
+                    {categories.map((c) => (
+                      <option key={c} value={c}>
+                        {c}
+                      </option>
+                    ))}
+                  </select>
+                  <label className="flex items-center gap-1.5">
+                    <input
+                      type="checkbox"
+                      checked={lowOnly}
+                      onChange={(e) => setLowOnly(e.target.checked)}
+                      data-testid="low-stock-filter"
+                    />
+                    мало на складе
+                  </label>
+                </div>
+                <ProductsList
+                  items={visibleItems}
+                  inTransit={inTransit}
+                  busy={busy}
+                  onSell={setSelling}
+                  onOrder={setOrdering}
+                />
+              </>
             )}
           </Card>
 

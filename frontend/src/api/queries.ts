@@ -30,6 +30,8 @@ const GAME_STATE_PREFIXES = [
   ['rule-logs'],
   ['forecasts'],
   ['adaptation-logs'],
+  ['operations'],
+  ['summary'],
 ]
 
 function retryOnlyNetwork(failureCount: number, error: unknown): boolean {
@@ -224,4 +226,49 @@ export function useAdaptationLogs(page: number) {
 
 export function useResetAdaptation() {
   return useGameMutation(() => request(api.POST('/api/adaptation/reset/')))
+}
+
+// --- Журнал и отчёт ---------------------------------------------------------------------------
+
+export type OperationFilters = {
+  page: number
+  search?: string
+  type?: OperationType
+  store?: number
+  product?: number
+  day_from?: number
+  day_to?: number
+}
+export type OperationType =
+  | 'CAPITAL_INIT'
+  | 'SALE'
+  | 'PURCHASE'
+  | 'EXPENSE'
+  | 'UPGRADE'
+  | 'OWNER_WITHDRAWAL'
+  | 'CASH_TRANSFER_OUT'
+  | 'CASH_TRANSFER_IN'
+
+export function useOperations(filters: OperationFilters) {
+  const { type, ...rest } = filters
+  return useQuery({
+    queryKey: ['operations', filters],
+    queryFn: () =>
+      request(
+        api.GET('/api/operations/', {
+          params: { query: { ...rest, type: type ? [type] : undefined, page_size: 25 } },
+        }),
+      ),
+    placeholderData: (previous) => previous,
+    retry: retryOnlyNetwork,
+  })
+}
+
+export type SummaryPeriod = { from_day?: number; to_day?: number; store?: number }
+export function useSummary(period: SummaryPeriod) {
+  return useQuery({
+    queryKey: ['summary', period],
+    queryFn: () => request(api.GET('/api/reports/summary/', { params: { query: period } })),
+    retry: retryOnlyNetwork,
+  })
 }

@@ -12,6 +12,8 @@ import type { LastResult, ShopContext } from './shop-context'
 
 const SECTIONS = [
   { to: '/', label: 'Магазин', end: true },
+  { to: '/journal', label: 'Журнал', end: false },
+  { to: '/report', label: 'Отчёт', end: false },
   { to: '/automation', label: 'Автоматизация', end: false },
   { to: '/adaptation', label: 'Адаптация', end: false },
 ]
